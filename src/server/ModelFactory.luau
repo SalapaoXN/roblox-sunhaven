@@ -45,10 +45,10 @@ end
 local function attachNpcTag(head: BasePart, name: string, role: string, accent: Color3)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "NameTag"
-	gui.Size = UDim2.fromScale(5.5, 1.4)
-	gui.StudsOffset = Vector3.new(0, 2.5, 0)
+	gui.Size = UDim2.fromScale(5.5, 1.35)
+	gui.StudsOffset = Vector3.new(0, 3.8, 0)
 	gui.AlwaysOnTop = false
-	gui.MaxDistance = 45
+	gui.MaxDistance = 42
 	gui.LightInfluence = 0
 	gui.Parent = head
 
@@ -229,7 +229,7 @@ end
 local function attachEnemyHUD(root: BasePart, name: string, level: number, isBoss: boolean, heightOffset: number)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "EnemyHUD"
-	gui.Size = if isBoss then UDim2.fromScale(8.0, 2.0) else UDim2.fromScale(4.5, 1.2)
+	gui.Size = if isBoss then UDim2.fromScale(8.0, 1.9) else UDim2.fromScale(4.5, 1.2)
 	gui.StudsOffset = Vector3.new(0, heightOffset, 0)
 	gui.AlwaysOnTop = false
 	gui.MaxDistance = 65

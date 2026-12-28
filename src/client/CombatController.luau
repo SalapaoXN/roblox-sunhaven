@@ -167,6 +167,9 @@ function CombatController.init(remotes: Folder, uiController: any)
 		end
 
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.F then
+			if uiRef and uiRef.isModalOpen and uiRef.isModalOpen() then
+				return
+			end
 			CombatController.basicAttack()
 		elseif input.KeyCode == Enum.KeyCode.One then
 			CombatController.castSkillSlot(1)

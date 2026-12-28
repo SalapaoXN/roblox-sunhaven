@@ -462,6 +462,12 @@ local function buildCombatZone(worldFolder: Folder, zoneId: string, floorColor: 
 		Parent = f,
 	})
 
+	-- Invisible perimeter boundary walls so players cannot walk off into the void
+	makePart({ Name = "ZoneWallSouth", Size = Vector3.new(174, 24, 2), Transparency = 1, CanCollide = true, Position = c + Vector3.new(0, 12, 80), Parent = f })
+	makePart({ Name = "ZoneWallWest", Size = Vector3.new(2, 24, 280), Transparency = 1, CanCollide = true, Position = c + Vector3.new(-85, 12, -20), Parent = f })
+	makePart({ Name = "ZoneWallEast", Size = Vector3.new(2, 24, 280), Transparency = 1, CanCollide = true, Position = c + Vector3.new(85, 12, -20), Parent = f })
+	makePart({ Name = "ZoneWallNorth", Size = Vector3.new(174, 24, 2), Transparency = 1, CanCollide = true, Position = c + Vector3.new(0, 12, -145), Parent = f })
+
 	-- Boss Raid Arena Platform (north side)
 	makePart({
 		Name = "BossArena_" .. zoneId,

@@ -1,5 +1,5 @@
 --!strict
--- StudioCommandBarInstaller.luau (COMPLETE Phase 1 + Phase 2 + Phase 3 Bundle — Hotfix v2)
+-- StudioCommandBarInstaller.luau (COMPLETE Phase 1 + Phase 2 + Phase 3 Bundle — Hotfix v3)
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local ServerScriptService = game:GetService('ServerScriptService')
 local StarterPlayer = game:GetService('StarterPlayer')
@@ -1468,10 +1468,10 @@ end
 local function attachNpcTag(head: BasePart, name: string, role: string, accent: Color3)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "NameTag"
-	gui.Size = UDim2.fromScale(5.5, 1.4)
-	gui.StudsOffset = Vector3.new(0, 2.5, 0)
+	gui.Size = UDim2.fromScale(5.5, 1.35)
+	gui.StudsOffset = Vector3.new(0, 3.8, 0)
 	gui.AlwaysOnTop = false
-	gui.MaxDistance = 45
+	gui.MaxDistance = 42
 	gui.LightInfluence = 0
 	gui.Parent = head
 
@@ -1652,7 +1652,7 @@ end
 local function attachEnemyHUD(root: BasePart, name: string, level: number, isBoss: boolean, heightOffset: number)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "EnemyHUD"
-	gui.Size = if isBoss then UDim2.fromScale(8.0, 2.0) else UDim2.fromScale(4.5, 1.2)
+	gui.Size = if isBoss then UDim2.fromScale(8.0, 1.9) else UDim2.fromScale(4.5, 1.2)
 	gui.StudsOffset = Vector3.new(0, heightOffset, 0)
 	gui.AlwaysOnTop = false
 	gui.MaxDistance = 65
@@ -2594,6 +2594,12 @@ local function buildCombatZone(worldFolder: Folder, zoneId: string, floorColor: 
 		Position = c + Vector3.new(0, -1, 0),
 		Parent = f,
 	})
+
+	-- Invisible perimeter boundary walls so players cannot walk off into the void
+	makePart({ Name = "ZoneWallSouth", Size = Vector3.new(174, 24, 2), Transparency = 1, CanCollide = true, Position = c + Vector3.new(0, 12, 80), Parent = f })
+	makePart({ Name = "ZoneWallWest", Size = Vector3.new(2, 24, 280), Transparency = 1, CanCollide = true, Position = c + Vector3.new(-85, 12, -20), Parent = f })
+	makePart({ Name = "ZoneWallEast", Size = Vector3.new(2, 24, 280), Transparency = 1, CanCollide = true, Position = c + Vector3.new(85, 12, -20), Parent = f })
+	makePart({ Name = "ZoneWallNorth", Size = Vector3.new(174, 24, 2), Transparency = 1, CanCollide = true, Position = c + Vector3.new(0, 12, -145), Parent = f })
 
 	-- Boss Raid Arena Platform (north side)
 	makePart({
@@ -4364,8 +4370,13 @@ ensureRemote("RemoteEvent", "ZoneChanged")
 -- RemoteFunctions for progression actions
 local rfAction = ensureRemote("RemoteFunction", "ProgressionAction") :: RemoteFunction
 
--- Build procedural 3D World
-WorldBuilder.buildAll()
+-- Build procedural 3D World (wrapped in xpcall so a map prop can never deadlock server init)
+local worldOk, worldErr = xpcall(WorldBuilder.buildAll, function(err)
+	return debug.traceback(tostring(err), 2)
+end)
+if not worldOk then
+	warn("[Sunhaven Server] WorldBuilder.buildAll() error:\n" .. tostring(worldErr))
+end
 
 -- Initialize Services
 ProgressionService.init(remotes)
@@ -4450,8 +4461,15 @@ local function onPlayerAdded(player: Player)
 	PlayerDataManager.loadProfile(player)
 	CombatAndAIService.ensurePlayerState(player)
 
-	player.CharacterAdded:Connect(function(_char)
+	player.CharacterAdded:Connect(function(char)
 		task.wait(0.25)
+		local prof = PlayerDataManager.getProfile(player)
+		if prof and prof.zone and prof.zone ~= "town" and WorldBuilder.ZONE_CENTERS[prof.zone] then
+			local hrp = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if hrp then
+				hrp.CFrame = CFrame.new(WorldBuilder.ZONE_CENTERS[prof.zone] + Vector3.new(0, 4, 48))
+			end
+		end
 		ProgressionService.syncPlayer(player)
 	end)
 
@@ -4512,15 +4530,16 @@ local soundFolder: Folder? = nil
 local sounds: { [string]: Sound } = {}
 
 local SOUND_DEFS = {
-	swing = { id = "rbxassetid://12222208", vol = 0.35, speed = 1.15 },
-	hit = { id = "rbxassetid://12222216", vol = 0.42, speed = 1.0 },
-	crit = { id = "rbxassetid://12222225", vol = 0.55, speed = 1.2 },
-	dash = { id = "rbxassetid://12222058", vol = 0.35, speed = 1.45 },
-	skill = { id = "rbxassetid://12222030", vol = 0.48, speed = 1.0 },
-	levelUp = { id = "rbxassetid://12222253", vol = 0.55, speed = 1.0 },
-	forgeOk = { id = "rbxassetid://12222242", vol = 0.55, speed = 1.1 },
-	forgeFail = { id = "rbxassetid://12222095", vol = 0.45, speed = 0.75 },
-	bossRoar = { id = "rbxassetid://12222084", vol = 0.6, speed = 0.65 },
+	swing = { id = "rbxasset://sounds/swordslash.wav", vol = 0.35, speed = 1.15 },
+	hit = { id = "rbxasset://sounds/swordlunge.wav", vol = 0.42, speed = 1.05 },
+	crit = { id = "rbxasset://sounds/electronicpingshort.wav", vol = 0.5, speed = 1.25 },
+	dash = { id = "rbxasset://sounds/swordlunge.wav", vol = 0.3, speed = 1.55 },
+	skill = { id = "rbxasset://sounds/electronicpingshort.wav", vol = 0.45, speed = 0.9 },
+	levelUp = { id = "rbxasset://sounds/victory.wav", vol = 0.55, speed = 1.0 },
+	forgeOk = { id = "rbxasset://sounds/victory.wav", vol = 0.45, speed = 1.25 },
+	forgeFail = { id = "rbxasset://sounds/uuhhh.wav", vol = 0.45, speed = 0.85 },
+	bossRoar = { id = "rbxasset://sounds/bass.wav", vol = 0.6, speed = 0.65 },
+	click = { id = "rbxasset://sounds/button.wav", vol = 0.3, speed = 1.0 },
 }
 
 function VFXController.init()
@@ -4960,6 +4979,9 @@ function CombatController.init(remotes: Folder, uiController: any)
 		end
 
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.F then
+			if uiRef and uiRef.isModalOpen and uiRef.isModalOpen() then
+				return
+			end
 			CombatController.basicAttack()
 		elseif input.KeyCode == Enum.KeyCode.One then
 			CombatController.castSkillSlot(1)
@@ -5372,7 +5394,7 @@ local function renderModalContent()
 			Position = UDim2.new(0, 12, 0, 4),
 			Size = UDim2.new(1, -24, 1, -8),
 			XAlign = Enum.TextXAlignment.Center,
-			Text = "Loading profile...",
+			Text = "Syncing player profile...",
 			Color = P.BrightGold,
 		})
 		return
@@ -5791,6 +5813,10 @@ function UIController.closeModal()
 	modalOverlay.Visible = false
 end
 
+function UIController.isModalOpen(): boolean
+	return activeModal ~= nil
+end
+
 function UIController.toggleModal(name: string)
 	if activeModal == name then
 		UIController.closeModal()
@@ -5834,6 +5860,7 @@ function UIController.init(remotes: Folder, combatController: any)
 	screenGui.Name = "SunhavenHUD"
 	screenGui.ResetOnSpawn = false
 	screenGui.IgnoreGuiInset = true
+	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screenGui.Parent = playerGui
 
 	-- Responsive UIScale
@@ -6143,6 +6170,7 @@ function UIController.init(remotes: Folder, combatController: any)
 		Visible = false,
 		BorderThickness = 2,
 	})
+	modalOverlay.Active = true
 	modalTitleLbl = UIFactory.label(modalOverlay, {
 		Position = UDim2.new(0, 16, 0, 10),
 		Size = UDim2.new(1, -80, 0, 32),
@@ -6269,4 +6297,4 @@ for _, name in ipairs({ 'MainClient' }) do
 	ensureScript(clientFolder, 'LocalScript', name, CLIENT_SCRIPT_SOURCES[name])
 end
 
-print('[Sunhaven Installer] Successfully installed all 16 scripts (Hotfix v2: Terracotta fix, HUD offset, 3D BillboardGui scale, Town scenery)!')
+print('[Sunhaven Installer] Successfully installed all 16 scripts (Hotfix v3: ZIndexBehavior.Sibling, rbxasset sounds, modal input guard, zone walls, xpcall bootstrap)!')

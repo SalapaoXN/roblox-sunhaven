@@ -53,8 +53,13 @@ ensureRemote("RemoteEvent", "ZoneChanged")
 -- RemoteFunctions for progression actions
 local rfAction = ensureRemote("RemoteFunction", "ProgressionAction") :: RemoteFunction
 
--- Build procedural 3D World
-WorldBuilder.buildAll()
+-- Build procedural 3D World (wrapped in xpcall so a map prop can never deadlock server init)
+local worldOk, worldErr = xpcall(WorldBuilder.buildAll, function(err)
+	return debug.traceback(tostring(err), 2)
+end)
+if not worldOk then
+	warn("[Sunhaven Server] WorldBuilder.buildAll() error:\n" .. tostring(worldErr))
+end
 
 -- Initialize Services
 ProgressionService.init(remotes)
@@ -139,8 +144,15 @@ local function onPlayerAdded(player: Player)
 	PlayerDataManager.loadProfile(player)
 	CombatAndAIService.ensurePlayerState(player)
 
-	player.CharacterAdded:Connect(function(_char)
+	player.CharacterAdded:Connect(function(char)
 		task.wait(0.25)
+		local prof = PlayerDataManager.getProfile(player)
+		if prof and prof.zone and prof.zone ~= "town" and WorldBuilder.ZONE_CENTERS[prof.zone] then
+			local hrp = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if hrp then
+				hrp.CFrame = CFrame.new(WorldBuilder.ZONE_CENTERS[prof.zone] + Vector3.new(0, 4, 48))
+			end
+		end
 		ProgressionService.syncPlayer(player)
 	end)
 

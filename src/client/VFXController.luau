@@ -23,15 +23,16 @@ local soundFolder: Folder? = nil
 local sounds: { [string]: Sound } = {}
 
 local SOUND_DEFS = {
-	swing = { id = "rbxassetid://12222208", vol = 0.35, speed = 1.15 },
-	hit = { id = "rbxassetid://12222216", vol = 0.42, speed = 1.0 },
-	crit = { id = "rbxassetid://12222225", vol = 0.55, speed = 1.2 },
-	dash = { id = "rbxassetid://12222058", vol = 0.35, speed = 1.45 },
-	skill = { id = "rbxassetid://12222030", vol = 0.48, speed = 1.0 },
-	levelUp = { id = "rbxassetid://12222253", vol = 0.55, speed = 1.0 },
-	forgeOk = { id = "rbxassetid://12222242", vol = 0.55, speed = 1.1 },
-	forgeFail = { id = "rbxassetid://12222095", vol = 0.45, speed = 0.75 },
-	bossRoar = { id = "rbxassetid://12222084", vol = 0.6, speed = 0.65 },
+	swing = { id = "rbxasset://sounds/swordslash.wav", vol = 0.35, speed = 1.15 },
+	hit = { id = "rbxasset://sounds/swordlunge.wav", vol = 0.42, speed = 1.05 },
+	crit = { id = "rbxasset://sounds/electronicpingshort.wav", vol = 0.5, speed = 1.25 },
+	dash = { id = "rbxasset://sounds/swordlunge.wav", vol = 0.3, speed = 1.55 },
+	skill = { id = "rbxasset://sounds/electronicpingshort.wav", vol = 0.45, speed = 0.9 },
+	levelUp = { id = "rbxasset://sounds/victory.wav", vol = 0.55, speed = 1.0 },
+	forgeOk = { id = "rbxasset://sounds/victory.wav", vol = 0.45, speed = 1.25 },
+	forgeFail = { id = "rbxasset://sounds/uuhhh.wav", vol = 0.45, speed = 0.85 },
+	bossRoar = { id = "rbxasset://sounds/bass.wav", vol = 0.6, speed = 0.65 },
+	click = { id = "rbxasset://sounds/button.wav", vol = 0.3, speed = 1.0 },
 }
 
 function VFXController.init()

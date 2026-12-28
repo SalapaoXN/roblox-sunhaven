@@ -258,7 +258,7 @@ local function renderModalContent()
 			Position = UDim2.new(0, 12, 0, 4),
 			Size = UDim2.new(1, -24, 1, -8),
 			XAlign = Enum.TextXAlignment.Center,
-			Text = "Loading profile...",
+			Text = "Syncing player profile...",
 			Color = P.BrightGold,
 		})
 		return
@@ -677,6 +677,10 @@ function UIController.closeModal()
 	modalOverlay.Visible = false
 end
 
+function UIController.isModalOpen(): boolean
+	return activeModal ~= nil
+end
+
 function UIController.toggleModal(name: string)
 	if activeModal == name then
 		UIController.closeModal()
@@ -720,6 +724,7 @@ function UIController.init(remotes: Folder, combatController: any)
 	screenGui.Name = "SunhavenHUD"
 	screenGui.ResetOnSpawn = false
 	screenGui.IgnoreGuiInset = true
+	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screenGui.Parent = playerGui
 
 	-- Responsive UIScale
@@ -1029,6 +1034,7 @@ function UIController.init(remotes: Folder, combatController: any)
 		Visible = false,
 		BorderThickness = 2,
 	})
+	modalOverlay.Active = true
 	modalTitleLbl = UIFactory.label(modalOverlay, {
 		Position = UDim2.new(0, 16, 0, 10),
 		Size = UDim2.new(1, -80, 0, 32),
