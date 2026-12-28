@@ -147,11 +147,21 @@ local function onPlayerAdded(player: Player)
 	player.CharacterAdded:Connect(function(char)
 		task.wait(0.25)
 		local prof = PlayerDataManager.getProfile(player)
-		if prof and prof.zone and prof.zone ~= "town" and WorldBuilder.ZONE_CENTERS[prof.zone] then
+		local targetZone = (prof and prof.zone) or "town"
+		if targetZone ~= "town" and WorldBuilder.ZONE_CENTERS[targetZone] then
 			local hrp = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if hrp then
-				hrp.CFrame = CFrame.new(WorldBuilder.ZONE_CENTERS[prof.zone] + Vector3.new(0, 4, 48))
+				hrp.CFrame = CFrame.new(WorldBuilder.ZONE_CENTERS[targetZone] + Vector3.new(0, 4, 48))
 			end
+		end
+		local zEv = remotes:FindFirstChild("ZoneChanged") :: RemoteEvent?
+		if zEv then
+			local zName = if targetZone == "meadow"
+				then "Verdant Meadow"
+				elseif targetZone == "ruins" then "Moonlit Ruins"
+				elseif targetZone == "spire" then "Ember Spire"
+				else "Sunhaven Plaza"
+			zEv:FireClient(player, targetZone, zName)
 		end
 		ProgressionService.syncPlayer(player)
 	end)

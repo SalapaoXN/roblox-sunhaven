@@ -15,6 +15,7 @@ local ModelFactory = {}
 local function makePart(props: { [string]: any }): Part
 	local p = Instance.new("Part")
 	p.Anchored = if props.Anchored ~= nil then props.Anchored else false
+	p.Locked = true
 	p.CanCollide = if props.CanCollide ~= nil then props.CanCollide else false
 	p.Massless = if props.Massless ~= nil then props.Massless else true
 	p.CastShadow = if props.CastShadow ~= nil then props.CastShadow else true

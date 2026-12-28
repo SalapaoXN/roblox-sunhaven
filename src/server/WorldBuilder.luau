@@ -35,6 +35,7 @@ WorldBuilder.LeaderboardSurface = nil :: SurfaceGui?
 local function makePart(props: { [string]: any }): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
+	p.Locked = true
 	p.CanCollide = if props.CanCollide ~= nil then props.CanCollide else true
 	p.Size = props.Size or Vector3.new(4, 1, 4)
 	p.Color = props.Color or Color3.fromRGB(160, 160, 160)

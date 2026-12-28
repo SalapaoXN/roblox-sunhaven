@@ -28,6 +28,7 @@ local function ensureReticle(): Part
 	local p = Instance.new("Part")
 	p.Name = "AutoAimReticle"
 	p.Anchored = true
+	p.Locked = true
 	p.CanCollide = false
 	p.Shape = Enum.PartType.Cylinder
 	p.Material = Enum.Material.Neon

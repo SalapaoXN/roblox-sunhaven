@@ -119,6 +119,7 @@ function VFXController.spawnPopup(position: Vector3, text: string, color: Color3
 	local anchor = Instance.new("Part")
 	anchor.Name = "DmgPopup"
 	anchor.Anchored = true
+	anchor.Locked = true
 	anchor.CanCollide = false
 	anchor.Transparency = 1
 	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
@@ -179,6 +180,7 @@ local function spawnRing(origin: Vector3, radius: number, color: Color3, duratio
 	local ring = Instance.new("Part")
 	ring.Name = "SkillRing"
 	ring.Anchored = true
+	ring.Locked = true
 	ring.CanCollide = false
 	ring.Material = Enum.Material.Neon
 	ring.Color = color
@@ -206,6 +208,7 @@ local function spawnBasicEffect(payload: any)
 		local slash = Instance.new("Part")
 		slash.Name = "SlashArc"
 		slash.Anchored = true
+		slash.Locked = true
 		slash.CanCollide = false
 		slash.Material = Enum.Material.Neon
 		slash.Color = GameConfig.PALETTE.BrightGold
@@ -222,6 +225,7 @@ local function spawnBasicEffect(payload: any)
 		local bolt = Instance.new("Part")
 		bolt.Name = "Projectile"
 		bolt.Anchored = true
+		bolt.Locked = true
 		bolt.CanCollide = false
 		bolt.Material = Enum.Material.Neon
 		bolt.Shape = if classId == "mage" then Enum.PartType.Ball else Enum.PartType.Block

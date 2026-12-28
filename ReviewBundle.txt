@@ -1,5 +1,5 @@
 --!strict
--- StudioCommandBarInstaller.luau (COMPLETE Phase 1 + Phase 2 + Phase 3 Bundle — Hotfix v3)
+-- StudioCommandBarInstaller.luau (COMPLETE Phase 1 + Phase 2 + Phase 3 Bundle — Hotfix v4)
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
 local ServerScriptService = game:GetService('ServerScriptService')
 local StarterPlayer = game:GetService('StarterPlayer')
@@ -1438,6 +1438,7 @@ local ModelFactory = {}
 local function makePart(props: { [string]: any }): Part
 	local p = Instance.new("Part")
 	p.Anchored = if props.Anchored ~= nil then props.Anchored else false
+	p.Locked = true
 	p.CanCollide = if props.CanCollide ~= nil then props.CanCollide else false
 	p.Massless = if props.Massless ~= nil then props.Massless else true
 	p.CastShadow = if props.CastShadow ~= nil then props.CastShadow else true
@@ -2168,6 +2169,7 @@ WorldBuilder.LeaderboardSurface = nil :: SurfaceGui?
 local function makePart(props: { [string]: any }): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
+	p.Locked = true
 	p.CanCollide = if props.CanCollide ~= nil then props.CanCollide else true
 	p.Size = props.Size or Vector3.new(4, 1, 4)
 	p.Color = props.Color or Color3.fromRGB(160, 160, 160)
@@ -4464,11 +4466,21 @@ local function onPlayerAdded(player: Player)
 	player.CharacterAdded:Connect(function(char)
 		task.wait(0.25)
 		local prof = PlayerDataManager.getProfile(player)
-		if prof and prof.zone and prof.zone ~= "town" and WorldBuilder.ZONE_CENTERS[prof.zone] then
+		local targetZone = (prof and prof.zone) or "town"
+		if targetZone ~= "town" and WorldBuilder.ZONE_CENTERS[targetZone] then
 			local hrp = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if hrp then
-				hrp.CFrame = CFrame.new(WorldBuilder.ZONE_CENTERS[prof.zone] + Vector3.new(0, 4, 48))
+				hrp.CFrame = CFrame.new(WorldBuilder.ZONE_CENTERS[targetZone] + Vector3.new(0, 4, 48))
 			end
+		end
+		local zEv = remotes:FindFirstChild("ZoneChanged") :: RemoteEvent?
+		if zEv then
+			local zName = if targetZone == "meadow"
+				then "Verdant Meadow"
+				elseif targetZone == "ruins" then "Moonlit Ruins"
+				elseif targetZone == "spire" then "Ember Spire"
+				else "Sunhaven Plaza"
+			zEv:FireClient(player, targetZone, zName)
 		end
 		ProgressionService.syncPlayer(player)
 	end)
@@ -4626,6 +4638,7 @@ function VFXController.spawnPopup(position: Vector3, text: string, color: Color3
 	local anchor = Instance.new("Part")
 	anchor.Name = "DmgPopup"
 	anchor.Anchored = true
+	anchor.Locked = true
 	anchor.CanCollide = false
 	anchor.Transparency = 1
 	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
@@ -4686,6 +4699,7 @@ local function spawnRing(origin: Vector3, radius: number, color: Color3, duratio
 	local ring = Instance.new("Part")
 	ring.Name = "SkillRing"
 	ring.Anchored = true
+	ring.Locked = true
 	ring.CanCollide = false
 	ring.Material = Enum.Material.Neon
 	ring.Color = color
@@ -4713,6 +4727,7 @@ local function spawnBasicEffect(payload: any)
 		local slash = Instance.new("Part")
 		slash.Name = "SlashArc"
 		slash.Anchored = true
+		slash.Locked = true
 		slash.CanCollide = false
 		slash.Material = Enum.Material.Neon
 		slash.Color = GameConfig.PALETTE.BrightGold
@@ -4729,6 +4744,7 @@ local function spawnBasicEffect(payload: any)
 		local bolt = Instance.new("Part")
 		bolt.Name = "Projectile"
 		bolt.Anchored = true
+		bolt.Locked = true
 		bolt.CanCollide = false
 		bolt.Material = Enum.Material.Neon
 		bolt.Shape = if classId == "mage" then Enum.PartType.Ball else Enum.PartType.Block
@@ -4840,6 +4856,7 @@ local function ensureReticle(): Part
 	local p = Instance.new("Part")
 	p.Name = "AutoAimReticle"
 	p.Anchored = true
+	p.Locked = true
 	p.CanCollide = false
 	p.Shape = Enum.PartType.Cylinder
 	p.Material = Enum.Material.Neon
@@ -6297,4 +6314,4 @@ for _, name in ipairs({ 'MainClient' }) do
 	ensureScript(clientFolder, 'LocalScript', name, CLIENT_SCRIPT_SOURCES[name])
 end
 
-print('[Sunhaven Installer] Successfully installed all 16 scripts (Hotfix v3: ZIndexBehavior.Sibling, rbxasset sounds, modal input guard, zone walls, xpcall bootstrap)!')
+print('[Sunhaven Installer] Successfully installed all 16 scripts (Hotfix v4: Locked parts + ZoneChanged respawn sync)!')
