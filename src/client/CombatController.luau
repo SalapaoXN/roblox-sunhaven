@@ -1,7 +1,7 @@
 --!strict
 -- CombatController.luau
--- Soft auto-aim target lock with golden ground reticle, PC keyboard/mouse controls,
--- and mobile touch action cluster bindings.
+-- PoE-2 / Torchlight style Isometric ARPG Camera (FOV 35, Yaw 45°, Pitch -50°, scroll zoom 38-68),
+-- PC ground-plane cursor raycast aiming with soft enemy snap, and Mobile auto-aim lock-on.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +12,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local ClassData = require(Shared:WaitForChild("ClassData"))
 
+local VFXController = require(script.Parent:WaitForChild("VFXController"))
+
 local CombatController = {}
 
 local localPlayer = Players.LocalPlayer
@@ -20,31 +22,52 @@ local uiRef: any = nil
 local currentProfile: any = nil
 local targetModel: Model? = nil
 local reticlePart: Part? = nil
+local cursorRingPart: Part? = nil
+
+-- Isometric ARPG Camera state
+local CAM_YAW = math.rad(45)
+local CAM_PITCH = math.rad(50)
+local CAM_MIN_DIST = 38
+local CAM_MAX_DIST = 68
+local camDistance = 52
+local currentCamPos: Vector3? = nil
+local aimWorldPos: Vector3? = nil
+
+local function makeGroundRing(name: string, color: Color3, dia: number, transparency: number): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Locked = true
+	p.CanCollide = false
+	p.CastShadow = false
+	p.Shape = Enum.PartType.Cylinder
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Transparency = transparency
+	p.Size = Vector3.new(0.18, dia, dia)
+	p.Parent = workspace
+	return p
+end
 
 local function ensureReticle(): Part
 	if reticlePart and reticlePart.Parent then
 		return reticlePart
 	end
-	local p = Instance.new("Part")
-	p.Name = "AutoAimReticle"
-	p.Anchored = true
-	p.Locked = true
-	p.CanCollide = false
-	p.Shape = Enum.PartType.Cylinder
-	p.Material = Enum.Material.Neon
-	p.Color = GameConfig.PALETTE.BrightGold
-	p.Transparency = 0.35
-	p.Size = Vector3.new(0.2, 6, 6)
-	p.Parent = workspace
-	reticlePart = p
-	return p
+	reticlePart = makeGroundRing("AutoAimReticle", GameConfig.PALETTE.BrightGold, 6, 0.35)
+	return reticlePart
 end
 
-local function findNearestEnemy(maxDist: number): (Model?, Vector3?)
-	local char = localPlayer.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+local function ensureCursorRing(): Part
+	if cursorRingPart and cursorRingPart.Parent then
+		return cursorRingPart
+	end
+	cursorRingPart = makeGroundRing("AimCursorRing", GameConfig.PALETTE.SunGold, 3.2, 0.28)
+	return cursorRingPart
+end
+
+local function findNearestEnemy(centerPos: Vector3, maxDist: number): (Model?, Vector3?)
 	local enemiesFolder = workspace:FindFirstChild("Enemies")
-	if not hrp or not enemiesFolder then
+	if not enemiesFolder then
 		return nil, nil
 	end
 	local bestModel: Model? = nil
@@ -52,15 +75,34 @@ local function findNearestEnemy(maxDist: number): (Model?, Vector3?)
 	local bestDist = maxDist
 	for _, child in ipairs(enemiesFolder:GetChildren()) do
 		if child:IsA("Model") and child.PrimaryPart then
-			local d = (child.PrimaryPart.Position - hrp.Position).Magnitude
+			local pos = child.PrimaryPart.Position
+			local d = Vector3.new(pos.X - centerPos.X, 0, pos.Z - centerPos.Z).Magnitude
 			if d < bestDist then
 				bestDist = d
 				bestModel = child
-				bestPos = child.PrimaryPart.Position
+				bestPos = pos
 			end
 		end
 	end
 	return bestModel, bestPos
+end
+
+-- Raycast mouse cursor onto horizontal ground plane Y = planeY
+local function getMouseGroundPoint(planeY: number): Vector3?
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return nil
+	end
+	local mouseLoc = UserInputService:GetMouseLocation()
+	local ray = cam:ViewportPointToRay(mouseLoc.X, mouseLoc.Y)
+	if math.abs(ray.Direction.Y) < 0.001 then
+		return nil
+	end
+	local t = (planeY - ray.Origin.Y) / ray.Direction.Y
+	if t <= 0 then
+		return nil
+	end
+	return ray.Origin + ray.Direction * t
 end
 
 local function getAimDirection(): Vector3?
@@ -69,11 +111,23 @@ local function getAimDirection(): Vector3?
 	if not hrp then
 		return nil
 	end
+
+	local aimTarget: Vector3? = nil
 	if targetModel and targetModel.Parent and targetModel.PrimaryPart then
-		local delta = targetModel.PrimaryPart.Position - hrp.Position
+		aimTarget = targetModel.PrimaryPart.Position
+	elseif not UserInputService.TouchEnabled and aimWorldPos then
+		aimTarget = aimWorldPos
+	end
+
+	if aimTarget then
+		local delta = aimTarget - hrp.Position
 		local flat = Vector3.new(delta.X, 0, delta.Z)
 		if flat.Magnitude > 0.1 then
-			return flat.Unit
+			local unit = flat.Unit
+			-- Smoothly orient player toward cursor/target when attacking or casting
+			local desired = CFrame.lookAt(hrp.Position, hrp.Position + unit)
+			hrp.CFrame = hrp.CFrame:Lerp(desired, 0.72)
+			return unit
 		end
 	end
 	return hrp.CFrame.LookVector
@@ -145,19 +199,95 @@ function CombatController.init(remotes: Folder, uiController: any)
 	remotesRef = remotes
 	uiRef = uiController
 
-	-- Soft Auto-Aim Reticle updater
-	RunService.RenderStepped:Connect(function()
-		local model, pos = findNearestEnemy(48)
-		targetModel = model
-		local ret = ensureReticle()
-		if model and pos then
-			local isBoss = model:GetAttribute("IsBoss") == true
-			local dia = if isBoss then 15 else 6.5
-			ret.Transparency = 0.35
-			ret.Size = Vector3.new(0.18, dia, dia)
-			ret.CFrame = CFrame.new(pos.X, 0.25, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
+	local isoDir = Vector3.new(
+		math.cos(CAM_YAW) * math.cos(CAM_PITCH),
+		math.sin(CAM_PITCH),
+		math.sin(CAM_YAW) * math.cos(CAM_PITCH)
+	)
+
+	-- Scroll wheel zoom (38 to 68 studs)
+	UserInputService.InputChanged:Connect(function(input, gameProcessed)
+		if gameProcessed then
+			return
+		end
+		if uiRef and uiRef.isModalOpen and uiRef.isModalOpen() then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseWheel then
+			camDistance = math.clamp(camDistance - input.Position.Z * 4, CAM_MIN_DIST, CAM_MAX_DIST)
+		end
+	end)
+
+	-- Isometric Camera + Aiming Reticle RenderStepped loop
+	RunService.RenderStepped:Connect(function(dt: number)
+		local char = localPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local cam = workspace.CurrentCamera
+		if not hrp or not cam then
+			return
+		end
+
+		-- Scriptable Isometric ARPG Camera (FOV = 35 telephoto diorama look)
+		if cam.CameraType ~= Enum.CameraType.Scriptable then
+			cam.CameraType = Enum.CameraType.Scriptable
+		end
+		if math.abs(cam.FieldOfView - 35) > 0.1 then
+			cam.FieldOfView = 35
+		end
+
+		local desiredCamPos = hrp.Position + isoDir * camDistance
+		if not currentCamPos then
+			currentCamPos = desiredCamPos
 		else
-			ret.Transparency = 1
+			currentCamPos = currentCamPos:Lerp(desiredCamPos, math.clamp(dt * 10, 0, 1))
+		end
+
+		local shake = VFXController.getShakeOffset()
+		local lookTarget = hrp.Position + Vector3.new(0, 1.5, 0) + shake * 0.35
+		cam.CFrame = CFrame.lookAt(currentCamPos + shake, lookTarget)
+
+		-- Aiming & Reticles
+		local ret = ensureReticle()
+		local curRing = ensureCursorRing()
+		if UserInputService.TouchEnabled then
+			curRing.Transparency = 1
+			local model, pos = findNearestEnemy(hrp.Position, 48)
+			targetModel = model
+			if model and pos then
+				local isBoss = model:GetAttribute("IsBoss") == true
+				local dia = if isBoss then 15 else 6.5
+				ret.Transparency = 0.35
+				ret.Size = Vector3.new(0.18, dia, dia)
+				ret.CFrame = CFrame.new(pos.X, 0.25, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
+			else
+				ret.Transparency = 1
+			end
+		else
+			local hitPt = getMouseGroundPoint(hrp.Position.Y)
+			aimWorldPos = hitPt
+			if hitPt and not (uiRef and uiRef.isModalOpen and uiRef.isModalOpen()) then
+				curRing.Transparency = 0.28
+				local pulse = 3.0 + math.sin(os.clock() * 6) * 0.3
+				curRing.Size = Vector3.new(0.14, pulse, pulse)
+				curRing.CFrame = CFrame.new(hitPt.X, 0.22, hitPt.Z) * CFrame.Angles(0, 0, math.rad(90))
+
+				-- Soft snap to enemy within 8 studs of cursor
+				local snapModel, snapPos = findNearestEnemy(hitPt, 8)
+				targetModel = snapModel
+				if snapModel and snapPos then
+					local isBoss = snapModel:GetAttribute("IsBoss") == true
+					local dia = if isBoss then 15 else 6.5
+					ret.Transparency = 0.28
+					ret.Size = Vector3.new(0.18, dia, dia)
+					ret.CFrame = CFrame.new(snapPos.X, 0.25, snapPos.Z) * CFrame.Angles(0, 0, math.rad(90))
+				else
+					ret.Transparency = 1
+				end
+			else
+				curRing.Transparency = 1
+				targetModel = nil
+				ret.Transparency = 1
+			end
 		end
 	end)
 

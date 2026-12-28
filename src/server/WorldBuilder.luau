@@ -32,6 +32,38 @@ WorldBuilder.Portals = {} :: { { part: BasePart, targetZone: string, label: stri
 WorldBuilder.NPCs = {} :: { [string]: Model }
 WorldBuilder.LeaderboardSurface = nil :: SurfaceGui?
 
+local function tryCloneTemplate(name: string, targetPos: Vector3, yawRad: number, targetHeight: number?, parent: Instance): boolean
+	local templates = ReplicatedStorage:FindFirstChild("AssetTemplates")
+	if not templates then
+		return false
+	end
+	local tpl = templates:FindFirstChild(name)
+	if not tpl or not tpl:IsA("Model") then
+		return false
+	end
+	local clone = tpl:Clone()
+	for _, desc in ipairs(clone:GetDescendants()) do
+		if desc:IsA("LuaSourceContainer") then
+			desc:Destroy()
+		elseif desc:IsA("BasePart") then
+			desc.Anchored = true
+			desc.Locked = true
+			desc.CanCollide = false
+		end
+	end
+	local _, size = clone:GetBoundingBox()
+	if targetHeight and size.Y > 0.1 then
+		local ratio = math.clamp(targetHeight / size.Y, 0.15, 4.0)
+		pcall(function()
+			clone:ScaleTo(clone:GetScale() * ratio)
+		end)
+		_, size = clone:GetBoundingBox()
+	end
+	clone:PivotTo(CFrame.new(targetPos + Vector3.new(0, size.Y * 0.5, 0)) * CFrame.Angles(0, yawRad, 0))
+	clone.Parent = parent
+	return true
+end
+
 local function makePart(props: { [string]: any }): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
@@ -358,16 +390,30 @@ local function buildTownHub(worldFolder: Folder)
 		end
 	end
 
-	-- Warm Glowing Lantern Posts around Plaza Perimeter
+	-- Layered cobblestone walkways radiating from the fountain to NPCs & portals
+	makePart({ Name = "WalkwayEastWest", Size = Vector3.new(84, 0.14, 10), Color = Color3.fromRGB(118, 122, 134), Material = Enum.Material.Cobblestone, Position = c + Vector3.new(0, 0.05, 0), Parent = f })
+	makePart({ Name = "WalkwayNorthSouth", Size = Vector3.new(10, 0.14, 72), Color = Color3.fromRGB(118, 122, 134), Material = Enum.Material.Cobblestone, Position = c + Vector3.new(0, 0.05, 0), Parent = f })
+
+	-- Warm Glowing Lantern Posts around Plaza Perimeter (uses Creator Store MedievalLantern when present)
 	for i = 1, 8 do
 		local ang = (i / 8) * math.pi * 2
 		local lp = c + Vector3.new(math.cos(ang) * 48, 0, math.sin(ang) * 48)
-		makePart({ Name = "LanternPole", Size = Vector3.new(0.7, 9, 0.7), Color = Color3.fromRGB(48, 52, 64), Material = Enum.Material.Metal, Position = lp + Vector3.new(0, 4.5, 0), Parent = f })
-		local bulb = makePart({ Name = "LanternBulb", Shape = Enum.PartType.Ball, Size = Vector3.new(1.8, 1.8, 1.8), Color = Color3.fromRGB(255, 214, 120), Material = Enum.Material.Neon, Position = lp + Vector3.new(0, 9.5, 0), Parent = f })
-		local ll = Instance.new("PointLight", bulb)
-		ll.Color = Color3.fromRGB(255, 200, 100)
-		ll.Brightness = 1.8
-		ll.Range = 22
+		if tryCloneTemplate("MedievalLantern", lp, -ang, 10.5, f) then
+			local bulb = makePart({ Name = "LanternGlow", Shape = Enum.PartType.Ball, Size = Vector3.new(1.1, 1.1, 1.1), Color = Color3.fromRGB(255, 214, 120), Material = Enum.Material.Neon, Transparency = 0.25, CanCollide = false, Position = lp + Vector3.new(0, 8.6, 0), Parent = f })
+			local ll = Instance.new("PointLight", bulb)
+			ll.Color = Color3.fromRGB(255, 198, 96)
+			ll.Brightness = 2.2
+			ll.Shadows = true
+			ll.Range = 26
+		else
+			makePart({ Name = "LanternPole", Size = Vector3.new(0.7, 9, 0.7), Color = Color3.fromRGB(48, 52, 64), Material = Enum.Material.Metal, Position = lp + Vector3.new(0, 4.5, 0), Parent = f })
+			local bulb = makePart({ Name = "LanternBulb", Shape = Enum.PartType.Ball, Size = Vector3.new(1.8, 1.8, 1.8), Color = Color3.fromRGB(255, 214, 120), Material = Enum.Material.Neon, Position = lp + Vector3.new(0, 9.5, 0), Parent = f })
+			local ll = Instance.new("PointLight", bulb)
+			ll.Color = Color3.fromRGB(255, 200, 100)
+			ll.Brightness = 2.0
+			ll.Shadows = true
+			ll.Range = 24
+		end
 	end
 
 	-- Mage Tower
@@ -497,20 +543,35 @@ local function buildCombatZone(worldFolder: Folder, zoneId: string, floorColor: 
 	-- Zone Spring Shrine
 	createSpringShrine(f, c + Vector3.new(-32, 0, 42), zoneId, GameConfig.ZONES[zoneId].name .. " Shrine")
 
-	-- Decorative Props (Trees / Pillars / Lava Cracks)
+	-- Decorative Props (Creator Store templates when available + rich multi-part fallbacks)
 	for i = 1, 14 do
 		local ang = (i / 14) * math.pi * 2
 		local r = 60 + (i % 3) * 8
 		local p = c + Vector3.new(math.cos(ang) * r, 0, math.sin(ang) * r * 0.85)
 		if propKind == "tree" then
-			makePart({ Name = "Trunk", Size = Vector3.new(2, 8, 2), Color = Color3.fromRGB(102, 72, 46), Material = Enum.Material.Wood, Position = p + Vector3.new(0, 4, 0), Parent = f })
-			makePart({ Name = "Canopy", Shape = Enum.PartType.Ball, Size = Vector3.new(7, 6, 7), Color = Color3.fromRGB(64, 152, 72), Material = Enum.Material.Grass, Position = p + Vector3.new(0, 9, 0), Parent = f })
+			if not tryCloneTemplate("FantasyTree", p, ang, 24 + (i % 3) * 4, f) then
+				makePart({ Name = "Trunk", Size = Vector3.new(2, 8, 2), Color = Color3.fromRGB(102, 72, 46), Material = Enum.Material.Wood, Position = p + Vector3.new(0, 4, 0), Parent = f })
+				makePart({ Name = "CanopyMain", Shape = Enum.PartType.Ball, Size = Vector3.new(7.5, 6.2, 7.5), Color = Color3.fromRGB(64, 152, 72), Material = Enum.Material.Grass, Position = p + Vector3.new(0, 9.2, 0), Parent = f })
+				makePart({ Name = "CanopySide", Shape = Enum.PartType.Ball, Size = Vector3.new(5.2, 4.6, 5.2), Color = Color3.fromRGB(84, 178, 86), Material = Enum.Material.Grass, Position = p + Vector3.new(2.6, 8.2, 1.4), Parent = f })
+			end
 		elseif propKind == "pillar" then
-			makePart({ Name = "RuinPillar", Size = Vector3.new(3.5, 12 + (i % 4) * 3, 3.5), Color = Color3.fromRGB(88, 96, 118), Material = Enum.Material.Cobblestone, Position = p + Vector3.new(0, 6, 0), Parent = f })
-			makePart({ Name = "RuneBand", Size = Vector3.new(3.7, 0.8, 3.7), Color = accentColor, Material = Enum.Material.Neon, Position = p + Vector3.new(0, 4, 0), Parent = f })
+			if not tryCloneTemplate("RuinsPillar", p, ang, 18 + (i % 3) * 4, f) then
+				makePart({ Name = "RuinPillar", Size = Vector3.new(3.5, 12 + (i % 4) * 3, 3.5), Color = Color3.fromRGB(88, 96, 118), Material = Enum.Material.Cobblestone, Position = p + Vector3.new(0, 6, 0), Parent = f })
+				makePart({ Name = "RuneBand", Size = Vector3.new(3.7, 0.8, 3.7), Color = accentColor, Material = Enum.Material.Neon, Position = p + Vector3.new(0, 4, 0), Parent = f })
+			end
+			local glow = makePart({ Name = "RuinGlow", Shape = Enum.PartType.Ball, Size = Vector3.new(1.0, 1.0, 1.0), Color = accentColor, Material = Enum.Material.Neon, CanCollide = false, Position = p + Vector3.new(0, 3.5, 0), Parent = f })
+			local pl = Instance.new("PointLight", glow)
+			pl.Color = accentColor
+			pl.Brightness = 1.6
+			pl.Shadows = true
+			pl.Range = 20
 		else
 			makePart({ Name = "ObsidianSpire", Size = Vector3.new(4, 14 + (i % 3) * 5, 4), Color = Color3.fromRGB(38, 32, 42), Material = Enum.Material.Basalt, Position = p + Vector3.new(0, 6, 0), Parent = f })
-			makePart({ Name = "LavaCrack", Size = Vector3.new(12, 0.3, 1.4), Color = Color3.fromRGB(255, 102, 32), Material = Enum.Material.Neon, CanCollide = false, CFrame = CFrame.new(p + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, ang, 0), Parent = f })
+			local crack = makePart({ Name = "LavaCrack", Size = Vector3.new(13, 0.3, 1.6), Color = Color3.fromRGB(255, 102, 32), Material = Enum.Material.Neon, CanCollide = false, CFrame = CFrame.new(p + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, ang, 0), Parent = f })
+			local pl = Instance.new("PointLight", crack)
+			pl.Color = Color3.fromRGB(255, 96, 32)
+			pl.Brightness = 1.8
+			pl.Range = 22
 		end
 	end
 
@@ -542,11 +603,52 @@ function WorldBuilder.buildAll()
 	worldFolder.Name = "World"
 	worldFolder.Parent = workspace
 
-	-- Atmospheric fantasy lighting
-	Lighting.ClockTime = 14.5
+	-- PoE-2 / Torchlight Future Lighting & Tilt-Shift Post-Processing
+	pcall(function()
+		Lighting.Technology = Enum.Technology.Future
+	end)
+	Lighting.GlobalShadows = true
 	Lighting.Brightness = 2.2
-	Lighting.Ambient = Color3.fromRGB(90, 96, 118)
-	Lighting.OutdoorAmbient = Color3.fromRGB(110, 118, 140)
+	Lighting.EnvironmentDiffuseScale = 0.8
+	Lighting.EnvironmentSpecularScale = 0.9
+	Lighting.ClockTime = 16.5
+	Lighting.Ambient = Color3.fromRGB(68, 74, 96)
+	Lighting.OutdoorAmbient = Color3.fromRGB(115, 110, 128)
+
+	local function refreshEffect(className: string, name: string): any
+		local oldEff = Lighting:FindFirstChild(name)
+		if oldEff then
+			oldEff:Destroy()
+		end
+		local eff = Instance.new(className)
+		eff.Name = name
+		eff.Parent = Lighting
+		return eff
+	end
+
+	local atmo = refreshEffect("Atmosphere", "SunhavenAtmosphere") :: Atmosphere
+	atmo.Density = 0.26
+	atmo.Offset = 0.2
+	atmo.Color = Color3.fromRGB(210, 185, 165)
+	atmo.Decay = Color3.fromRGB(92, 82, 110)
+	atmo.Glare = 0.25
+	atmo.Haze = 1.4
+
+	local bloom = refreshEffect("BloomEffect", "SunhavenBloom") :: BloomEffect
+	bloom.Intensity = 0.8
+	bloom.Size = 28
+	bloom.Threshold = 1.1
+
+	local cc = refreshEffect("ColorCorrectionEffect", "SunhavenColorCorrection") :: ColorCorrectionEffect
+	cc.Contrast = 0.12
+	cc.Saturation = 0.18
+	cc.TintColor = Color3.fromRGB(255, 248, 240)
+
+	local dof = refreshEffect("DepthOfFieldEffect", "SunhavenDOF") :: DepthOfFieldEffect
+	dof.FarIntensity = 0.22
+	dof.FocusDistance = 52
+	dof.InFocusRadius = 28
+	dof.NearIntensity = 0.15
 
 	buildTownHub(worldFolder)
 	buildCombatZone(worldFolder, "meadow", Color3.fromRGB(76, 138, 68), Enum.Material.Grass, Color3.fromRGB(76, 209, 124), "tree")

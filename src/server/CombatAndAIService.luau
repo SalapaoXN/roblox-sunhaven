@@ -37,6 +37,8 @@ type EnemyEntry = {
 	staggerMax: number,
 	staggeredUntil: number,
 	attackCd: number,
+	bobPhase: number,
+	windupUntil: number,
 	status: { [string]: number },
 	hitters: { [Player]: number },
 }
@@ -342,7 +344,7 @@ local function applyDamageToEnemy(player: Player, entry: EnemyEntry, baseDmg: nu
 				if hitter.Parent then
 					local gold = math.random(entry.goldMin, entry.goldMax)
 					local shards = if entry.isBoss then (entry.def.shards or 3) elseif entry.isElite then 1 else (if math.random() < 0.14 then 1 else 0)
-					progressionRef.grantCombatRewards(hitter, entry.def.id, entry.zone, entry.isBoss, entry.isElite, entry.exp, gold, shards, entry.level)
+					progressionRef.grantCombatRewards(hitter, entry.def.id, entry.zone, entry.isBoss, entry.isElite, entry.exp, gold, shards, entry.level, hitPos)
 				end
 			end
 		end
@@ -620,6 +622,8 @@ local function spawnEnemyInZone(zoneId: string)
 		staggerMax = 0,
 		staggeredUntil = 0,
 		attackCd = math.random() * 1.5,
+		bobPhase = math.random() * 6.28,
+		windupUntil = 0,
 		status = {},
 		hitters = {},
 	}
@@ -659,6 +663,8 @@ local function spawnBossInZone(zoneId: string)
 		staggerMax = stats.staggerMax or 150,
 		staggeredUntil = 0,
 		attackCd = 2.0,
+		bobPhase = 0,
+		windupUntil = 0,
 		status = {},
 		hitters = {},
 	}
@@ -738,7 +744,14 @@ function CombatAndAIService.aiLoop()
 
 				if flat.Magnitude > (if entry.isBoss then 12 else 6) then
 					local step = flat.Unit * moveSpd * dt
-					model:PivotTo(CFrame.lookAt(root.Position + step, Vector3.new(nearestPos.X, root.Position.Y, nearestPos.Z)))
+					local baseY = if entry.isBoss then (entry.model.PrimaryPart.Size.Y * 0.5) else (entry.model.PrimaryPart.Size.Y * 0.5)
+					local bob = if now < entry.windupUntil
+						then -0.45
+						else math.abs(math.sin(now * 7 + entry.bobPhase)) * (if entry.isBoss then 1.05 else 0.65)
+					local tilt = if now < entry.windupUntil then math.rad(14) else math.sin(now * 7 + entry.bobPhase) * math.rad(5)
+					local nextPos = Vector3.new(root.Position.X + step.X, baseY + bob, root.Position.Z + step.Z)
+					local lookTarget = Vector3.new(nearestPos.X, baseY + bob, nearestPos.Z)
+					model:PivotTo(CFrame.lookAt(nextPos, lookTarget) * CFrame.Angles(tilt, 0, 0))
 				end
 
 				entry.attackCd -= dt
@@ -751,6 +764,7 @@ function CombatAndAIService.aiLoop()
 						local windup = pat.windup or 0.9
 						local hitRadius = pat.radius or 14
 						local hitOrigin = if pat.id == "circleRain" or pat.id == "jumpSlam" then targetGround else groundOrigin
+						entry.windupUntil = now + windup
 						spawnTelegraph(pat.shape or "circle", hitOrigin, flat, windup, pat.length or hitRadius, pat.width, pat.color or entry.def.color)
 						entry.attackCd = windup + 1.9
 
@@ -773,6 +787,7 @@ function CombatAndAIService.aiLoop()
 						local tg = entry.def.telegraph or { shape = "circle", windup = 0.6, radius = 6 }
 						if nearestDist <= (tg.radius or 7) + 4 then
 							local windup = tg.windup or 0.6
+							entry.windupUntil = now + windup
 							spawnTelegraph(tg.shape or "circle", targetGround, flat, windup, tg.radius or 6, tg.width, Color3.fromRGB(235, 72, 58))
 							entry.attackCd = windup + 1.4
 							task.delay(windup, function()

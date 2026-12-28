@@ -188,14 +188,33 @@ local function advanceQuestProgress(player: Player, enemyId: string, zoneId: str
 	end
 end
 
-function ProgressionService.grantCombatRewards(player: Player, enemyId: string, zoneId: string, isBoss: boolean, isElite: boolean, exp: number, gold: number, shards: number, enemyLv: number)
+local function emitLootBeam(player: Player, pos: Vector3, rarity: string, label: string)
+	if not remotesRef then
+		return
+	end
+	local ev = remotesRef:FindFirstChild("CombatVFX") :: RemoteEvent?
+	if ev then
+		ev:FireAllClients("lootDrop", {
+			position = pos,
+			rarity = rarity,
+			label = label,
+			userId = player.UserId,
+		})
+	end
+end
+
+function ProgressionService.grantCombatRewards(player: Player, enemyId: string, zoneId: string, isBoss: boolean, isElite: boolean, exp: number, gold: number, shards: number, enemyLv: number, dropPos: Vector3?)
 	local prof = PlayerDataManager.getProfile(player)
 	if not prof then
 		return
 	end
+	local beamPos = dropPos or (player.Character and player.Character.PrimaryPart and player.Character.PrimaryPart.Position) or Vector3.zero
 	prof.gold += gold
 	prof.shards += shards
 	addExp(player, exp)
+	if shards > 0 then
+		emitLootBeam(player, beamPos + Vector3.new(math.random(-2, 2), 0, math.random(-2, 2)), "rare", string.format("+%d Aether Shard", shards))
+	end
 
 	if isBoss then
 		prof.bossKills[enemyId] = (prof.bossKills[enemyId] or 0) + 1
@@ -226,6 +245,7 @@ function ProgressionService.grantCombatRewards(player: Player, enemyId: string, 
 			if relDef then
 				notify(player, "Boss Relic Obtained!", relDef.name .. " — " .. relDef.desc, "level")
 				announce(string.format("👑 %s claimed the Boss Relic: %s! 👑", player.Name, relDef.name), relDef.color)
+				emitLootBeam(player, beamPos + Vector3.new(0, 0, 2), "legendary", relDef.name)
 			end
 		end
 
@@ -245,6 +265,7 @@ function ProgressionService.grantCombatRewards(player: Player, enemyId: string, 
 				if pDef then
 					notify(player, "Spirit Pet Unlocked!", pDef.name .. " (" .. pDef.desc .. ")", "level")
 					announce(string.format("✦ %s bonded with Aether Pet: %s! ✦", player.Name, pDef.name), pDef.color)
+					emitLootBeam(player, beamPos + Vector3.new(2, 0, -2), pDef.rarity or "epic", pDef.name)
 				end
 			end
 		end
@@ -259,6 +280,7 @@ function ProgressionService.grantCombatRewards(player: Player, enemyId: string, 
 		local gear = rollGeneratedGear(slot, enemyLv, rar, prof.classId)
 		table.insert(prof.inventory, gear)
 		notify(player, "Loot: " .. gear.name, string.upper(rar), "loot")
+		emitLootBeam(player, beamPos, rar, gear.name)
 		if rar == "legendary" or rar == "mythic" then
 			local rarColor = GameConfig.RARITIES[rar].color
 			announce(string.format("✦ %s obtained a %s drop: %s! ✦", player.Name, string.upper(rar), gear.name), rarColor)
