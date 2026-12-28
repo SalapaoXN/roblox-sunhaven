@@ -133,8 +133,54 @@ local function getAimDirection(): Vector3?
 	return hrp.CFrame.LookVector
 end
 
+local function getProfileTrailTint(): Color3
+	if not currentProfile then
+		return GameConfig.PALETTE.BrightGold
+	end
+	if currentProfile.subclassId and ClassData.AWAKENINGS[currentProfile.subclassId] then
+		return ClassData.AWAKENINGS[currentProfile.subclassId].color
+	end
+	local rarity = nil
+	if currentProfile.equipped and currentProfile.equipped.weapon and currentProfile.equipped.weapon.rarity then
+		rarity = currentProfile.equipped.weapon.rarity
+	elseif currentProfile.weaponRarity then
+		rarity = currentProfile.weaponRarity
+	end
+	if rarity and GameConfig.RARITIES[rarity] then
+		return GameConfig.RARITIES[rarity].color
+	end
+	local cls = ClassData.CLASSES[currentProfile.classId]
+	return if cls then cls.color else GameConfig.PALETTE.BrightGold
+end
+
+local function refreshCharacterVFX(char: Model?)
+	if not char or not char.Parent then
+		return
+	end
+	local classId = currentProfile and currentProfile.classId or "knight"
+	local subclassId = currentProfile and currentProfile.subclassId or nil
+	VFXController.attachWeaponTrail(char, getProfileTrailTint())
+	VFXController.ensureClassAura(char, classId, subclassId)
+end
+
+local function hookCharacter(char: Model)
+	refreshCharacterVFX(char)
+	task.delay(0.4, function()
+		refreshCharacterVFX(char)
+	end)
+	task.delay(1.2, function()
+		refreshCharacterVFX(char)
+	end)
+	char.ChildAdded:Connect(function()
+		task.defer(function()
+			refreshCharacterVFX(char)
+		end)
+	end)
+end
+
 function CombatController.setProfile(profile: any)
 	currentProfile = profile
+	refreshCharacterVFX(localPlayer.Character)
 end
 
 function CombatController.getSkillIdForSlot(slotIndex: number): string?
@@ -198,6 +244,11 @@ end
 function CombatController.init(remotes: Folder, uiController: any)
 	remotesRef = remotes
 	uiRef = uiController
+
+	if localPlayer.Character then
+		hookCharacter(localPlayer.Character)
+	end
+	localPlayer.CharacterAdded:Connect(hookCharacter)
 
 	local isoDir = Vector3.new(
 		math.cos(CAM_YAW) * math.cos(CAM_PITCH),

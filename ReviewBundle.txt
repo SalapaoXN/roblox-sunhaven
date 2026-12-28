@@ -38,13 +38,8 @@ local _remotesFolder = ensureFolder(ReplicatedStorage, 'Remotes')
 local serverFolder = ensureFolder(ServerScriptService, 'Server')
 local clientFolder = ensureFolder(StarterPlayerScripts, 'Client')
 
-local SHARED_SOURCES: { [string]: string } = {}
-local SERVER_MOD_SOURCES: { [string]: string } = {}
-local SERVER_SCRIPT_SOURCES: { [string]: string } = {}
-local CLIENT_MOD_SOURCES: { [string]: string } = {}
-local CLIENT_SCRIPT_SOURCES: { [string]: string } = {}
-
-SHARED_SOURCES['GameConfig'] = [==[
+local SHARED_SOURCES = {}
+SHARED_SOURCES.GameConfig = [==[
 --!strict
 -- GameConfig.luau
 -- Core constants, palette, rarity colors, XP curve, CP formula, forge rates, and zone definitions.
@@ -344,8 +339,7 @@ end
 
 return GameConfig
 ]==]
-
-SHARED_SOURCES['ClassData'] = [==[
+SHARED_SOURCES.ClassData = [==[
 --!strict
 -- ClassData.luau
 -- 3 starter classes, 9 skills, and Lv.15 Awakening subclasses.
@@ -703,8 +697,7 @@ ClassData.SKILLS = {
 
 return ClassData
 ]==]
-
-SHARED_SOURCES['ItemDatabase'] = [==[
+SHARED_SOURCES.ItemDatabase = [==[
 --!strict
 -- ItemDatabase.luau
 -- Weapons, Armors, Rings (Common -> Mythic), Consumables, Materials, Boss Relics,
@@ -960,8 +953,7 @@ end
 
 return ItemDatabase
 ]==]
-
-SHARED_SOURCES['MonsterDatabase'] = [==[
+SHARED_SOURCES.MonsterDatabase = [==[
 --!strict
 -- MonsterDatabase.luau
 -- All 9 regular monsters + 3 Bosses with telegraph parameters and Stagger gauge values.
@@ -1251,8 +1243,7 @@ end
 
 return MonsterDatabase
 ]==]
-
-SHARED_SOURCES['QuestDatabase'] = [==[
+SHARED_SOURCES.QuestDatabase = [==[
 --!strict
 -- QuestDatabase.luau
 -- Main quest chain (mq1-mq7) + repeatable zone bounties + zone-specific quest chains.
@@ -1420,7 +1411,8 @@ end
 return QuestDatabase
 ]==]
 
-SERVER_MOD_SOURCES['ModelFactory'] = [==[
+local SERVER_MOD_SOURCES = {}
+SERVER_MOD_SOURCES.ModelFactory = [==[
 --!strict
 -- ModelFactory.luau
 -- Procedural 3D voxel/blocky rigs for NPCs, Monsters, Bosses, Held Weapons (with Forge VFX), and Aether Spirit Pets.
@@ -2130,8 +2122,7 @@ end
 
 return ModelFactory
 ]==]
-
-SERVER_MOD_SOURCES['WorldBuilder'] = [==[
+SERVER_MOD_SOURCES.WorldBuilder = [==[
 --!strict
 -- WorldBuilder.luau
 -- Procedurally constructs all 4 connected 3D zones in Workspace.World:
@@ -2837,8 +2828,7 @@ end
 
 return WorldBuilder
 ]==]
-
-SERVER_MOD_SOURCES['PlayerDataManager'] = [==[
+SERVER_MOD_SOURCES.PlayerDataManager = [==[
 --!strict
 -- PlayerDataManager.luau
 -- Safe DataStore wrapper with automatic in-memory fallback for unpublished Roblox Studio testing.
@@ -3135,8 +3125,7 @@ end
 
 return PlayerDataManager
 ]==]
-
-SERVER_MOD_SOURCES['ProgressionService'] = [==[
+SERVER_MOD_SOURCES.ProgressionService = [==[
 --!strict
 -- ProgressionService.luau
 -- Stat allocation, Skill leveling, Lv.15 Awakening, Inventory/Equip/Sell Common,
@@ -3681,8 +3670,7 @@ end
 
 return ProgressionService
 ]==]
-
-SERVER_MOD_SOURCES['CombatAndAIService'] = [==[
+SERVER_MOD_SOURCES.CombatAndAIService = [==[
 --!strict
 -- CombatAndAIService.luau
 -- Server-authoritative combat, skills, dash i-frames, status effects, telegraphed monster/boss AI,
@@ -4498,7 +4486,8 @@ end
 return CombatAndAIService
 ]==]
 
-SERVER_SCRIPT_SOURCES['MainServer'] = [==[
+local SERVER_SCRIPT_SOURCES = {}
+SERVER_SCRIPT_SOURCES.MainServer = [==[
 --!strict
 -- MainServer.server.luau
 -- Server bootstrap: creates Remotes, builds the 3D World, wires NPCs/Portals, and initializes services.
@@ -4698,23 +4687,28 @@ end)
 print("[Sunhaven Server] Phase 2 initialized — World, NPCs, Boss AI, Combat & Progression ready!")
 ]==]
 
-CLIENT_MOD_SOURCES['VFXController'] = [==[
+local CLIENT_MOD_SOURCES = {}
+CLIENT_MOD_SOURCES.VFXController = [==[
 --!strict
 -- VFXController.luau
 -- PoE-2 style combat juice:
---   - Procedural R15/R6 Motor6D combat animations (melee combos, staff cast, bow draw, dash lean + afterimages)
---   - Layered top-down skill VFX (double crescent slashes, arcane rune rings, meteor/arrow streaks with Trails, PointLight flashes)
---   - Vertical rarity-colored PoE Loot Beams with auto-magnet pickup into the player
---   - 3D floating BillboardGui popups, hit-flash Highlights, shake offset getter, hitstop, and built-in engine SFX.
+--   - Weapon blade Trails & subtle glowing class ground aura
+--   - Procedural R15/R6 Motor6D combat animations (melee combos, staff cast, bow draw, dash lean + silhouette afterimages)
+--   - Multi-layered top-down skill VFX (double crescent slashes, spinning cyclone blades, solar pillar + crack rings,
+--     spinning geometric rune circles, frost crystal spikes, chain-lightning Beams, meteor/arrow streaks with Trails)
+--   - PoE Rarity Loot Beams (0.7x24 studs + rising sparkles + pulsing ground ring + magnet-fly orb)
+--   - Curved parabolic floating damage numbers with UIScale punch, Highlight hit-flash, shake offset, hitstop, and SFX.
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local ClassData = require(Shared:WaitForChild("ClassData"))
 
 local VFXController = {}
 
@@ -4742,12 +4736,21 @@ local SOUND_DEFS = {
 	loot = { id = "rbxasset://sounds/electronicpingshort.wav", vol = 0.42, speed = 1.4 },
 }
 
-local function makeVFXPart(name: string, color: Color3, size: Vector3, cframe: CFrame, shape: Enum.PartType?, transparency: number?): Part
+local function makeVFXPart(
+	name: string,
+	color: Color3,
+	size: Vector3,
+	cframe: CFrame,
+	shape: Enum.PartType?,
+	transparency: number?
+): Part
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Anchored = true
 	p.Locked = true
 	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
 	p.CastShadow = false
 	p.Material = Enum.Material.Neon
 	p.Color = color
@@ -4757,6 +4760,16 @@ local function makeVFXPart(name: string, color: Color3, size: Vector3, cframe: C
 	p.CFrame = cframe
 	p.Parent = workspace
 	return p
+end
+
+local function resolveClassColor(classId: string?, subclassId: string?): Color3
+	if subclassId and ClassData.AWAKENINGS[subclassId] then
+		return ClassData.AWAKENINGS[subclassId].color
+	end
+	if classId and ClassData.CLASSES[classId] then
+		return ClassData.CLASSES[classId].color
+	end
+	return GameConfig.PALETTE.BrightGold
 end
 
 local function spawnLightFlash(position: Vector3, color: Color3, brightness: number, range: number, duration: number)
@@ -4772,20 +4785,229 @@ local function spawnLightFlash(position: Vector3, color: Color3, brightness: num
 	Debris:AddItem(anchor, duration + 0.05)
 end
 
-local function spawnBurstParticles(position: Vector3, color: Color3, count: number)
+local function spawnBurstParticles(position: Vector3, color: Color3, count: number, speedMax: number?)
 	local anchor = makeVFXPart("SparkBurst", color, Vector3.new(0.2, 0.2, 0.2), CFrame.new(position), Enum.PartType.Ball, 1)
 	local em = Instance.new("ParticleEmitter")
 	em.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	em.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
-	em.Size = NumberSequence.new(0.45, 0)
-	em.Lifetime = NumberRange.new(0.22, 0.5)
-	em.Speed = NumberRange.new(8, 18)
+	em.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.35, color),
+		ColorSequenceKeypoint.new(1, color),
+	})
+	em.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.55),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	em.Lifetime = NumberRange.new(0.22, 0.52)
+	local spd = speedMax or 19
+	em.Speed = NumberRange.new(spd * 0.45, spd)
 	em.SpreadAngle = Vector2.new(180, 180)
+	em.Drag = 2.5
 	em.LightEmission = 1
 	em.Rate = 0
 	em.Parent = anchor
 	em:Emit(count)
-	Debris:AddItem(anchor, 0.65)
+	Debris:AddItem(anchor, 0.7)
+end
+
+-- Find the primary blade/weapon BasePart on a character model
+local function findWeaponPart(char: Model): BasePart?
+	local function pickLongestPart(container: Instance): BasePart?
+		local bestPart: BasePart? = nil
+		local bestLen = 0
+		for _, desc in ipairs(container:GetDescendants()) do
+			if desc:IsA("BasePart") then
+				local s = desc.Size
+				local len = math.max(s.X, s.Y, s.Z)
+				if len > bestLen then
+					bestLen = len
+					bestPart = desc
+				end
+			end
+		end
+		if container:IsA("BasePart") then
+			local s = container.Size
+			local len = math.max(s.X, s.Y, s.Z)
+			if len >= bestLen then
+				return container
+			end
+		end
+		return bestPart
+	end
+
+	-- Priority 1: Tool equipped on character
+	local tool = char:FindFirstChildOfClass("Tool")
+	if tool then
+		local p = pickLongestPart(tool)
+		if p then
+			return p
+		end
+	end
+
+	-- Priority 2: Child model or part named Weapon / Sword / Blade / Staff / Bow
+	for _, child in ipairs(char:GetChildren()) do
+		local low = string.lower(child.Name)
+		if
+			string.find(low, "weapon")
+			or string.find(low, "sword")
+			or string.find(low, "blade")
+			or string.find(low, "staff")
+			or string.find(low, "bow")
+		then
+			local p = pickLongestPart(child)
+			if p then
+				return p
+			end
+		end
+	end
+
+	-- Priority 3: Deep search for weapon-like model/part attached to hand
+	for _, desc in ipairs(char:GetDescendants()) do
+		if desc:IsA("Model") or desc:IsA("BasePart") then
+			local low = string.lower(desc.Name)
+			if
+				string.find(low, "weapon")
+				or string.find(low, "blade")
+				or string.find(low, "sword")
+				or string.find(low, "staff")
+				or string.find(low, "bow")
+			then
+				local p = if desc:IsA("BasePart") then desc else pickLongestPart(desc)
+				if p then
+					return p
+				end
+			end
+		end
+	end
+
+	return nil
+end
+
+-- Attach or update a luminous Roblox Trail between hilt & tip of the character's equipped 3D weapon
+function VFXController.attachWeaponTrail(char: Model?, tintColor: Color3?)
+	if not char or not char.Parent then
+		return
+	end
+	local weaponPart = findWeaponPart(char)
+	if not weaponPart then
+		return
+	end
+	local color = tintColor or GameConfig.PALETTE.BrightGold
+
+	local s = weaponPart.Size
+	local hiltOffset: Vector3
+	local tipOffset: Vector3
+	if s.Y >= s.X and s.Y >= s.Z then
+		hiltOffset = Vector3.new(0, -s.Y * 0.42, 0)
+		tipOffset = Vector3.new(0, s.Y * 0.48, 0)
+	elseif s.Z >= s.X and s.Z >= s.Y then
+		hiltOffset = Vector3.new(0, 0, -s.Z * 0.42)
+		tipOffset = Vector3.new(0, 0, s.Z * 0.48)
+	else
+		hiltOffset = Vector3.new(-s.X * 0.42, 0, 0)
+		tipOffset = Vector3.new(s.X * 0.48, 0, 0)
+	end
+
+	local aHilt = weaponPart:FindFirstChild("WeaponTrailHilt") :: Attachment?
+	if not aHilt then
+		aHilt = Instance.new("Attachment")
+		aHilt.Name = "WeaponTrailHilt"
+		aHilt.Parent = weaponPart
+	end
+	aHilt.Position = hiltOffset
+
+	local aTip = weaponPart:FindFirstChild("WeaponTrailTip") :: Attachment?
+	if not aTip then
+		aTip = Instance.new("Attachment")
+		aTip.Name = "WeaponTrailTip"
+		aTip.Parent = weaponPart
+	end
+	aTip.Position = tipOffset
+
+	local trail = weaponPart:FindFirstChild("WeaponBladeTrail") :: Trail?
+	if not trail then
+		trail = Instance.new("Trail")
+		trail.Name = "WeaponBladeTrail"
+		trail.FaceCamera = true
+		trail.Enabled = true
+		trail.Parent = weaponPart
+	end
+	trail.Attachment0 = aHilt
+	trail.Attachment1 = aTip
+	trail.LightEmission = 1
+	trail.Lifetime = 0.18
+	trail.MinLength = 0.08
+	trail.Transparency = NumberSequence.new(0.15, 1)
+	trail.WidthScale = NumberSequence.new(1.0, 0.25)
+	trail.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.25, color),
+		ColorSequenceKeypoint.new(1, color),
+	})
+end
+
+-- Attach or update a subtle glowing ground foot-ring / class aura under the player
+function VFXController.ensureClassAura(char: Model?, classId: string?, subclassId: string?)
+	if not char or not char.Parent then
+		return
+	end
+	local hrp = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hrp then
+		return
+	end
+	local color = resolveClassColor(classId, subclassId)
+
+	local existing = char:FindFirstChild("ClassAuraRing") :: Part?
+	if not existing then
+		local ring = Instance.new("Part")
+		ring.Name = "ClassAuraRing"
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Material = Enum.Material.Neon
+		ring.Color = color
+		ring.Transparency = 0.72
+		ring.Size = Vector3.new(0.08, 4.6, 4.6)
+		ring.Anchored = false
+		ring.Massless = true
+		ring.Locked = true
+		ring.CanCollide = false
+		ring.CanQuery = false
+		ring.CanTouch = false
+		ring.CastShadow = false
+		ring.CFrame = hrp.CFrame * CFrame.new(0, -2.72, 0) * CFrame.Angles(0, 0, math.rad(90))
+		ring.Parent = char
+
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = hrp
+		weld.Part1 = ring
+		weld.Parent = ring
+
+		local light = Instance.new("PointLight")
+		light.Name = "AuraLight"
+		light.Color = color
+		light.Brightness = 0.65
+		light.Range = 9
+		light.Parent = ring
+
+		existing = ring
+
+		-- Subtle pulsing halo loop tied to the aura part lifetime
+		task.spawn(function()
+			local t = 0
+			while existing and existing.Parent do
+				t += 0.05
+				local pulse = 4.4 + math.sin(t * 2.2) * 0.35
+				existing.Size = Vector3.new(0.08, pulse, pulse)
+				existing.Transparency = 0.70 + math.sin(t * 2.2) * 0.08
+				task.wait(0.05)
+			end
+		end)
+	end
+
+	existing.Color = color
+	local light = existing:FindFirstChild("AuraLight") :: PointLight?
+	if light then
+		light.Color = color
+	end
 end
 
 function VFXController.init()
@@ -4808,7 +5030,7 @@ function VFXController.init()
 		sounds[name] = s
 	end
 
-	-- Compute smooth shake offset (consumed by CombatController's scriptable isometric camera)
+	-- Smooth shake offset loop (consumed by CombatController's scriptable isometric camera)
 	task.spawn(function()
 		while true do
 			local now = os.clock()
@@ -4822,7 +5044,6 @@ function VFXController.init()
 					currentShakeOffset = Vector3.zero
 				end
 			end
-			-- Ensure Humanoid.CameraOffset stays neutral under the scriptable isometric camera
 			local char = localPlayer.Character
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			if hum and hum.CameraOffset.Magnitude > 0.001 then
@@ -4872,7 +5093,7 @@ function VFXController.hitstop()
 	end)
 end
 
--- Procedural R15/R6 Motor6D Combat Animations (caches original C0 so idle always restores cleanly)
+-- Procedural R15/R6 Motor6D Combat Animations
 local function getJoint(char: Model, r15Name: string, r6Name: string): Motor6D?
 	for _, desc in ipairs(char:GetDescendants()) do
 		if desc:IsA("Motor6D") and (desc.Name == r15Name or desc.Name == r6Name) then
@@ -4909,25 +5130,62 @@ local function tweenJoint(joint: Motor6D?, targetOffset: CFrame, inTime: number,
 	end)
 end
 
+-- Semi-transparent Neon silhouette afterimage clones of player's body parts fading out over 0.25s
 local function spawnDashAfterimages(char: Model)
 	local hrp = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not hrp then
 		return
 	end
+
+	local bodyParts: { BasePart } = {}
+	for _, child in ipairs(char:GetChildren()) do
+		if
+			child:IsA("BasePart")
+			and child.Name ~= "HumanoidRootPart"
+			and child.Name ~= "ClassAuraRing"
+			and child.Transparency < 0.9
+		then
+			table.insert(bodyParts, child)
+		end
+	end
+
 	for i = 1, 3 do
-		local ghost = makeVFXPart(
-			"DashGhost",
-			if i == 1 then Color3.fromRGB(127, 227, 240) else GameConfig.PALETTE.BrightGold,
-			Vector3.new(2.0, 4.4, 1.2),
-			hrp.CFrame * CFrame.new(0, 0, i * 3.0),
-			Enum.PartType.Block,
-			0.45 + i * 0.1
-		)
-		TweenService:Create(ghost, TweenInfo.new(0.28 + i * 0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Transparency = 1,
-			Size = Vector3.new(1.5, 4.0, 0.8),
-		}):Play()
-		Debris:AddItem(ghost, 0.45)
+		local color = if i == 1 then Color3.fromRGB(127, 227, 240) else GameConfig.PALETTE.BrightGold
+		local fadeTime = 0.25 + (i - 1) * 0.04
+		local baseTransparency = 0.42 + (i - 1) * 0.12
+		local offset = CFrame.new(0, 0, i * 2.4)
+
+		if #bodyParts > 0 then
+			for _, bp in ipairs(bodyParts) do
+				local ghost = makeVFXPart(
+					"DashGhost",
+					color,
+					bp.Size,
+					bp.CFrame * offset,
+					Enum.PartType.Block,
+					baseTransparency
+				)
+				TweenService:Create(ghost, TweenInfo.new(fadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Transparency = 1,
+					Size = bp.Size * 0.9,
+				}):Play()
+				Debris:AddItem(ghost, fadeTime + 0.05)
+			end
+		else
+			local ghost = makeVFXPart(
+				"DashGhost",
+				color,
+				Vector3.new(2.0, 4.4, 1.2),
+				hrp.CFrame * offset,
+				Enum.PartType.Block,
+				baseTransparency
+			)
+			TweenService:Create(ghost, TweenInfo.new(fadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Transparency = 1,
+				Size = Vector3.new(1.5, 4.0, 0.8),
+			}):Play()
+			Debris:AddItem(ghost, fadeTime + 0.05)
+		end
 	end
 end
 
@@ -4942,21 +5200,17 @@ function VFXController.playCharacterAnim(char: Model?, animKind: string)
 	if animKind == "melee" then
 		comboIndex = (comboIndex % 2) + 1
 		if comboIndex == 1 then
-			-- Wide horizontal cleave
 			tweenJoint(rShoulder, CFrame.Angles(math.rad(65), math.rad(-55), math.rad(25)), 0.09, 0.18)
 			tweenJoint(waist, CFrame.Angles(0, math.rad(-28), 0), 0.09, 0.18)
 		else
-			-- Heavy overhead slam
 			tweenJoint(rShoulder, CFrame.Angles(math.rad(135), 0, math.rad(12)), 0.11, 0.2)
 			tweenJoint(waist, CFrame.Angles(math.rad(18), 0, 0), 0.11, 0.2)
 		end
 	elseif animKind == "cast" or animKind == "skill" then
-		-- Staff / arcane raise
 		tweenJoint(rShoulder, CFrame.Angles(math.rad(115), 0, math.rad(-15)), 0.12, 0.26)
 		tweenJoint(lShoulder, CFrame.Angles(math.rad(95), 0, math.rad(15)), 0.12, 0.26)
 		tweenJoint(waist, CFrame.Angles(math.rad(-10), 0, 0), 0.12, 0.26)
 	elseif animKind == "bow" then
-		-- Bow arm extended forward, draw arm pulled back
 		tweenJoint(lShoulder, CFrame.Angles(math.rad(88), math.rad(15), 0), 0.08, 0.18)
 		tweenJoint(rShoulder, CFrame.Angles(math.rad(82), math.rad(-35), math.rad(-15)), 0.08, 0.18)
 	elseif animKind == "dash" then
@@ -4965,41 +5219,88 @@ function VFXController.playCharacterAnim(char: Model?, animKind: string)
 	end
 end
 
--- 3D floating BillboardGui damage / heal / gold popup
+-- Curved parabolic floating damage / heal / gold popup with UIScale punch (1.4x -> 1.0x)
 function VFXController.spawnPopup(position: Vector3, text: string, color: Color3, scaleMult: number?)
-	local spread = Vector3.new((math.random() - 0.5) * 2.2, 0, (math.random() - 0.5) * 2.2)
-	local anchor = makeVFXPart("DmgPopup", color, Vector3.new(0.2, 0.2, 0.2), CFrame.new(position + spread), Enum.PartType.Ball, 1)
-
 	local mult = scaleMult or 1.0
+	local isCritStyle = mult >= 1.35 or string.find(text, "💥", 1, true) ~= nil
+	local spread = Vector3.new((math.random() - 0.5) * 1.8, 0.4, (math.random() - 0.5) * 1.8)
+	local startPos = position + spread
+	local anchor = makeVFXPart("DmgPopup", color, Vector3.new(0.2, 0.2, 0.2), CFrame.new(startPos), Enum.PartType.Ball, 1)
+
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.new(0, math.round(130 * mult), 0, math.round(44 * mult))
+	gui.Size = UDim2.new(0, math.round(150 * mult), 0, math.round(48 * mult))
 	gui.AlwaysOnTop = true
-	gui.MaxDistance = 120
+	gui.MaxDistance = 130
 	gui.Parent = anchor
+
+	local uiScale = Instance.new("UIScale")
+	uiScale.Scale = 1.4
+	uiScale.Parent = gui
 
 	local lbl = Instance.new("TextLabel")
 	lbl.Size = UDim2.fromScale(1, 1)
 	lbl.BackgroundTransparency = 1
 	lbl.Text = text
 	lbl.TextColor3 = color
-	lbl.TextStrokeColor3 = Color3.fromRGB(10, 12, 18)
-	lbl.TextStrokeTransparency = 0.15
 	lbl.Font = Enum.Font.GothamBlack
 	lbl.TextScaled = true
 	lbl.Parent = gui
 
-	local endPos = anchor.Position + Vector3.new((math.random() - 0.5) * 1.4, 4.4, 0)
-	TweenService:Create(anchor, TweenInfo.new(0.78, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
-		Position = endPos,
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(10, 12, 18)
+	stroke.Thickness = if isCritStyle then 2.6 else 2.0
+	stroke.Transparency = 0.05
+	stroke.Parent = lbl
+
+	-- Scale punch 1.4x -> 1.0x
+	TweenService:Create(uiScale, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Scale = 1.0,
 	}):Play()
-	TweenService:Create(lbl, TweenInfo.new(0.78, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-		TextTransparency = 1,
-		TextStrokeTransparency = 1,
-	}):Play()
-	Debris:AddItem(anchor, 0.82)
+
+	-- Parabolic arc via Heartbeat
+	local duration = if isCritStyle then 0.92 else 0.78
+	local angle = math.random() * math.pi * 2
+	local horizSpeed = (if isCritStyle then 4.5 else 3.2) + math.random() * 2.5
+	local vx = math.cos(angle) * horizSpeed
+	local vz = math.sin(angle) * horizSpeed
+	local vy = (if isCritStyle then 14.5 else 11.5) + math.random() * 2.0
+	local gravity = 22.0
+	local elapsed = 0
+
+	local conn: RBXScriptConnection? = nil
+	conn = RunService.Heartbeat:Connect(function(dt: number)
+		elapsed += dt
+		if not anchor.Parent or elapsed >= duration then
+			if conn then
+				conn:Disconnect()
+				conn = nil
+			end
+			return
+		end
+		local x = startPos.X + vx * elapsed
+		local z = startPos.Z + vz * elapsed
+		local y = startPos.Y + vy * elapsed - 0.5 * gravity * elapsed * elapsed
+		anchor.Position = Vector3.new(x, y, z)
+	end)
+
+	-- Fade out during second half of arc
+	task.delay(duration * 0.45, function()
+		if lbl.Parent then
+			TweenService:Create(lbl, TweenInfo.new(duration * 0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				TextTransparency = 1,
+			}):Play()
+		end
+		if stroke.Parent then
+			TweenService:Create(stroke, TweenInfo.new(duration * 0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Transparency = 1,
+			}):Play()
+		end
+	end)
+
+	Debris:AddItem(anchor, duration + 0.08)
 end
 
--- Hit-flash Highlight on struck enemy model
+-- Brief white/gold Highlight hit-flash (0.09s) + spark burst on struck enemy model
 function VFXController.hitFlash(model: Model?, isHeavy: boolean?)
 	if not model or not model.Parent then
 		return
@@ -5011,76 +5312,356 @@ function VFXController.hitFlash(model: Model?, isHeavy: boolean?)
 	local hl = Instance.new("Highlight")
 	hl.Name = "HitFlash"
 	hl.FillColor = if isHeavy then GameConfig.PALETTE.BrightGold else Color3.new(1, 1, 1)
-	hl.FillTransparency = if isHeavy then 0.25 else 0.4
+	hl.FillTransparency = if isHeavy then 0.2 else 0.35
 	hl.OutlineColor = if isHeavy then GameConfig.PALETTE.SunGold else Color3.new(1, 1, 1)
-	hl.OutlineTransparency = 0.1
+	hl.OutlineTransparency = 0.05
 	hl.Parent = model
-	Debris:AddItem(hl, GameConfig.COMBAT.HitFlashDuration)
+	Debris:AddItem(hl, 0.09)
+
+	local pp = model.PrimaryPart
+	if pp then
+		spawnBurstParticles(pp.Position + Vector3.new(0, 1.0, 0), if isHeavy then GameConfig.PALETTE.BrightGold else Color3.new(1, 1, 1), if isHeavy then 10 else 5, 16)
+	end
 end
 
--- Expanding shockwave / spinning arcane rune ring on ground
-local function spawnRing(origin: Vector3, radius: number, color: Color3, duration: number, withRuneSpin: boolean?)
-	local groundY = origin.Y - 2.0
-	if groundY < 0.15 then
-		groundY = 0.25
+-- Ground Y helper
+local function getGroundY(origin: Vector3): number
+	local gy = origin.Y - 2.0
+	if gy < 0.15 then
+		gy = 0.25
 	end
+	return gy
+end
+
+-- Expanding shockwave / spinning geometric rune circle on ground
+local function spawnRing(origin: Vector3, radius: number, color: Color3, duration: number, withRuneSpin: boolean?)
+	local groundY = getGroundY(origin)
 	local ring = makeVFXPart(
 		"SkillRing",
 		color,
 		Vector3.new(0.35, 2, 2),
 		CFrame.new(origin.X, groundY, origin.Z) * CFrame.Angles(0, 0, math.rad(90)),
 		Enum.PartType.Cylinder,
-		0.22
+		0.18
 	)
 	TweenService:Create(ring, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(0.12, radius * 2, radius * 2),
+		Size = Vector3.new(0.10, radius * 2, radius * 2),
 		Transparency = 1,
 	}):Play()
 	Debris:AddItem(ring, duration + 0.05)
 
 	if withRuneSpin then
-		local rune = makeVFXPart(
-			"RuneSquare",
-			color:Lerp(Color3.new(1, 1, 1), 0.3),
-			Vector3.new(radius * 1.1, 0.16, radius * 1.1),
-			CFrame.new(origin.X, groundY + 0.06, origin.Z),
-			Enum.PartType.Block,
-			0.38
+		-- Concentric inner ring + two counter-rotating rune square frames
+		local innerRing = makeVFXPart(
+			"RuneInnerRing",
+			color:Lerp(Color3.new(1, 1, 1), 0.45),
+			Vector3.new(0.18, radius * 0.65, radius * 0.65),
+			CFrame.new(origin.X, groundY + 0.04, origin.Z) * CFrame.Angles(0, 0, math.rad(90)),
+			Enum.PartType.Cylinder,
+			0.35
 		)
-		TweenService:Create(rune, TweenInfo.new(duration * 1.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			CFrame = rune.CFrame * CFrame.Angles(0, math.rad(140), 0),
+		TweenService:Create(innerRing, TweenInfo.new(duration * 1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.new(0.08, radius * 1.35, radius * 1.35),
 			Transparency = 1,
 		}):Play()
-		Debris:AddItem(rune, duration * 1.2 + 0.05)
+		Debris:AddItem(innerRing, duration * 1.15 + 0.05)
+
+		for i = 1, 2 do
+			local rune = makeVFXPart(
+				"RuneSquare",
+				if i == 1 then color:Lerp(Color3.new(1, 1, 1), 0.35) else color,
+				Vector3.new(radius * (if i == 1 then 1.08 else 0.78), 0.14, radius * (if i == 1 then 1.08 else 0.78)),
+				CFrame.new(origin.X, groundY + 0.06 + i * 0.02, origin.Z) * CFrame.Angles(0, math.rad(if i == 1 then 0 else 45), 0),
+				Enum.PartType.Block,
+				0.38
+			)
+			local rotDir = if i == 1 then 1 else -1
+			TweenService:Create(rune, TweenInfo.new(duration * 1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				CFrame = rune.CFrame * CFrame.Angles(0, math.rad(150 * rotDir), 0),
+				Transparency = 1,
+			}):Play()
+			Debris:AddItem(rune, duration * 1.25 + 0.05)
+		end
 	end
 end
 
--- Meteor / Arrow streak from sky with Trail
+-- Golden solar pillar + expanding radial ground crack ring (for slams/ultimates)
+local function spawnSolarPillarAndCracks(origin: Vector3, radius: number, color: Color3, duration: number)
+	local groundY = getGroundY(origin)
+	local pillar = makeVFXPart(
+		"SolarPillar",
+		color,
+		Vector3.new(44, radius * 0.55, radius * 0.55),
+		CFrame.new(origin.X, groundY + 22, origin.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Enum.PartType.Cylinder,
+		0.15
+	)
+	local core = makeVFXPart(
+		"SolarPillarCore",
+		Color3.new(1, 1, 1),
+		Vector3.new(46, radius * 0.24, radius * 0.24),
+		CFrame.new(origin.X, groundY + 23, origin.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Enum.PartType.Cylinder,
+		0.08
+	)
+	TweenService:Create(pillar, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(44, radius * 1.35, radius * 1.35),
+		Transparency = 1,
+	}):Play()
+	TweenService:Create(core, TweenInfo.new(duration * 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(46, 0.2, 0.2),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(pillar, duration + 0.05)
+	Debris:AddItem(core, duration + 0.05)
+
+	-- Radial glowing ground crack spokes
+	local crackCount = 8
+	for i = 1, crackCount do
+		local ang = (i / crackCount) * math.pi * 2 + (math.random() - 0.5) * 0.25
+		local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+		local startPt = Vector3.new(origin.X, groundY + 0.08, origin.Z) + dir * 1.5
+		local crack = makeVFXPart(
+			"GroundCrack",
+			if i % 2 == 0 then color else Color3.fromRGB(255, 235, 160),
+			Vector3.new(0.45, 0.14, 1.0),
+			CFrame.lookAt(startPt, startPt + dir),
+			Enum.PartType.Block,
+			0.12
+		)
+		local targetLen = radius * (0.85 + math.random() * 0.35)
+		local endCenter = Vector3.new(origin.X, groundY + 0.08, origin.Z) + dir * (targetLen * 0.5)
+		TweenService:Create(crack, TweenInfo.new(duration * 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.new(0.65, 0.14, targetLen),
+			CFrame = CFrame.lookAt(endCenter, endCenter + dir),
+		}):Play()
+		task.delay(duration * 0.55, function()
+			if crack.Parent then
+				TweenService:Create(crack, TweenInfo.new(duration * 0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Transparency = 1,
+				}):Play()
+			end
+		end)
+		Debris:AddItem(crack, duration * 1.25 + 0.05)
+	end
+end
+
+-- Spinning Cyclone wind/fire blades around the caster (Whirlwind / Cinder Cleave)
+local function spawnCycloneBlades(origin: Vector3, radius: number, color: Color3, duration: number, bladeCount: number)
+	local groundY = getGroundY(origin)
+	local pivot = Vector3.new(origin.X, groundY + 2.0, origin.Z)
+
+	for i = 1, bladeCount do
+		local startAng = (i / bladeCount) * math.pi * 2
+		local outer = makeVFXPart(
+			"CycloneBladeOuter",
+			color,
+			Vector3.new(radius * 0.85, 0.28, 3.6),
+			CFrame.new(pivot) * CFrame.Angles(0, startAng, 0) * CFrame.new(radius * 0.55, 0, 0),
+			Enum.PartType.Block,
+			0.18
+		)
+		local inner = makeVFXPart(
+			"CycloneBladeInner",
+			Color3.new(1, 1, 1),
+			Vector3.new(radius * 0.6, 0.18, 1.8),
+			CFrame.new(pivot) * CFrame.Angles(0, startAng, 0) * CFrame.new(radius * 0.5, 0.08, 0),
+			Enum.PartType.Block,
+			0.12
+		)
+		local elapsed = 0
+		local conn: RBXScriptConnection? = nil
+		conn = RunService.Heartbeat:Connect(function(dt: number)
+			elapsed += dt
+			if not outer.Parent or elapsed >= duration then
+				if conn then
+					conn:Disconnect()
+					conn = nil
+				end
+				return
+			end
+			local t = elapsed / duration
+			local curAng = startAng + elapsed * 14.0
+			local curRad = radius * (0.45 + 0.55 * t)
+			outer.CFrame = CFrame.new(pivot + Vector3.new(0, math.sin(elapsed * 12 + i) * 0.4, 0))
+				* CFrame.Angles(0, curAng, math.rad(10))
+				* CFrame.new(curRad * 0.55, 0, 0)
+			inner.CFrame = CFrame.new(pivot + Vector3.new(0, math.sin(elapsed * 12 + i) * 0.4 + 0.08, 0))
+				* CFrame.Angles(0, curAng, math.rad(10))
+				* CFrame.new(curRad * 0.5, 0, 0)
+			outer.Transparency = 0.18 + t * 0.82
+			inner.Transparency = 0.12 + t * 0.88
+		end)
+		Debris:AddItem(outer, duration + 0.06)
+		Debris:AddItem(inner, duration + 0.06)
+	end
+end
+
+-- Frost crystal spikes erupting from the ground (Frost Nova)
+local function spawnFrostSpikes(origin: Vector3, radius: number, color: Color3, count: number)
+	local groundY = getGroundY(origin)
+	for i = 1, count do
+		local ang = (i / count) * math.pi * 2 + (math.random() - 0.5) * 0.2
+		local dist = radius * (0.48 + math.random() * 0.35)
+		local basePt = Vector3.new(origin.X + math.cos(ang) * dist, groundY - 0.8, origin.Z + math.sin(ang) * dist)
+		local height = 3.8 + math.random() * 2.8
+		local width = 1.0 + math.random() * 0.7
+		local tilt = CFrame.Angles(math.sin(ang) * math.rad(18), ang, -math.cos(ang) * math.rad(18))
+		local spike = makeVFXPart(
+			"FrostSpike",
+			if i % 2 == 0 then Color3.fromRGB(160, 238, 255) else color,
+			Vector3.new(width, height, width),
+			CFrame.new(basePt) * tilt,
+			Enum.PartType.Block,
+			0.18
+		)
+		spike.Material = Enum.Material.Neon
+		local peakPt = Vector3.new(basePt.X, groundY + height * 0.42, basePt.Z)
+		TweenService:Create(spike, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			CFrame = CFrame.new(peakPt) * tilt,
+		}):Play()
+		task.delay(0.45, function()
+			if spike.Parent then
+				TweenService:Create(spike, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Transparency = 1,
+					Size = Vector3.new(width * 0.4, height * 0.2, width * 0.4),
+					CFrame = CFrame.new(basePt) * tilt,
+				}):Play()
+			end
+		end)
+		Debris:AddItem(spike, 0.85)
+	end
+end
+
+-- Chain-lightning Beams connecting nearby targets or radiating outward
+local function spawnChainLightning(origin: Vector3, radius: number, color: Color3, duration: number)
+	local pts: { Vector3 } = { origin + Vector3.new(0, 1.5, 0) }
+	local enemiesFolder = workspace:FindFirstChild("Enemies")
+	if enemiesFolder then
+		for _, child in ipairs(enemiesFolder:GetChildren()) do
+			if child:IsA("Model") and child.PrimaryPart then
+				local p = child.PrimaryPart.Position + Vector3.new(0, 1.5, 0)
+				if (p - origin).Magnitude <= radius * 1.4 then
+					table.insert(pts, p)
+					if #pts >= 5 then
+						break
+					end
+				end
+			end
+		end
+	end
+
+	-- Fallback: radiate outward if no nearby enemies
+	if #pts == 1 then
+		for i = 1, 4 do
+			local ang = (i / 4) * math.pi * 2 + math.random() * 0.5
+			table.insert(pts, origin + Vector3.new(math.cos(ang) * radius * 0.9, 1.2 + math.random() * 1.5, math.sin(ang) * radius * 0.9))
+		end
+	end
+
+	for i = 2, #pts do
+		local fromPt = if #pts <= 3 then pts[1] else pts[i - 1]
+		local toPt = pts[i]
+		local aStart = makeVFXPart("LightningA", color, Vector3.new(0.2, 0.2, 0.2), CFrame.new(fromPt), Enum.PartType.Ball, 1)
+		local aEnd = makeVFXPart("LightningB", color, Vector3.new(0.2, 0.2, 0.2), CFrame.new(toPt), Enum.PartType.Ball, 1)
+		local att0 = Instance.new("Attachment", aStart)
+		local att1 = Instance.new("Attachment", aEnd)
+
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = att0
+		beam.Attachment1 = att1
+		beam.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(0.4, color),
+			ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
+		})
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Width0 = 0.75
+		beam.Width1 = 0.45
+		beam.Segments = 12
+		beam.CurveSize0 = (math.random() - 0.5) * 6.0
+		beam.CurveSize1 = (math.random() - 0.5) * 6.0
+		beam.FaceCamera = true
+		beam.Transparency = NumberSequence.new(0.05, 0.15)
+		beam.Parent = aStart
+
+		spawnBurstParticles(toPt, color, 8, 16)
+
+		task.delay(duration * 0.4, function()
+			if beam.Parent then
+				beam.CurveSize0 = (math.random() - 0.5) * 5.0
+				beam.CurveSize1 = (math.random() - 0.5) * 5.0
+				beam.Width0 = 0.35
+				beam.Width1 = 0.2
+			end
+		end)
+		Debris:AddItem(aStart, duration + 0.05)
+		Debris:AddItem(aEnd, duration + 0.05)
+	end
+end
+
+-- Piercing energy Beam lance (Sky Piercer)
+local function spawnPiercingBeam(origin: Vector3, dir: Vector3, color: Color3, length: number, duration: number)
+	local flat = Vector3.new(dir.X, 0, dir.Z)
+	if flat.Magnitude < 0.05 then
+		flat = Vector3.new(0, 0, -1)
+	else
+		flat = flat.Unit
+	end
+	local p0 = origin + Vector3.new(0, 1.5, 0)
+	local p1 = p0 + flat * length
+	local aStart = makeVFXPart("PierceA", color, Vector3.new(0.2, 0.2, 0.2), CFrame.new(p0), Enum.PartType.Ball, 1)
+	local aEnd = makeVFXPart("PierceB", color, Vector3.new(0.2, 0.2, 0.2), CFrame.new(p1), Enum.PartType.Ball, 1)
+	local att0 = Instance.new("Attachment", aStart)
+	local att1 = Instance.new("Attachment", aEnd)
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = att0
+	beam.Attachment1 = att1
+	beam.LightEmission = 1
+	beam.Width0 = 2.8
+	beam.Width1 = 1.6
+	beam.FaceCamera = true
+	beam.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
+	beam.Parent = aStart
+	spawnBurstParticles(p0 + flat * (length * 0.5), color, 16, 22)
+	spawnLightFlash(p0 + flat * 10, color, 4.0, 26, duration)
+	Debris:AddItem(aStart, duration + 0.05)
+	Debris:AddItem(aEnd, duration + 0.05)
+end
+
+-- Meteor / Arrow streak from sky with blazing Trail + PointLight
 local function spawnSkyStreaks(center: Vector3, color: Color3, count: number, isArrow: boolean)
 	for i = 1, count do
 		local ang = (i / count) * math.pi * 2 + math.random() * 0.4
 		local off = Vector3.new(math.cos(ang) * math.random(2, 9), 0, math.sin(ang) * math.random(2, 9))
 		local hitPt = Vector3.new(center.X, 0.4, center.Z) + off
-		local startPt = hitPt + Vector3.new(if isArrow then -8 else -12, if isArrow then 24 else 32, -6)
+		local startPt = hitPt + Vector3.new(if isArrow then -8 else -12, if isArrow then 24 else 34, -6)
 
 		local streak = makeVFXPart(
 			"SkyStreak",
 			color,
-			if isArrow then Vector3.new(0.28, 0.28, 3.4) else Vector3.new(1.9, 1.9, 1.9),
+			if isArrow then Vector3.new(0.32, 0.32, 3.8) else Vector3.new(2.1, 2.1, 2.1),
 			CFrame.lookAt(startPt, hitPt),
 			if isArrow then Enum.PartType.Block else Enum.PartType.Ball,
-			0.1
+			0.08
 		)
 		local a0 = Instance.new("Attachment", streak)
-		a0.Position = Vector3.new(0, 0.4, 0)
+		a0.Position = Vector3.new(0, 0.45, 0)
 		local a1 = Instance.new("Attachment", streak)
-		a1.Position = Vector3.new(0, -0.4, 0)
+		a1.Position = Vector3.new(0, -0.45, 0)
 		local trail = Instance.new("Trail", streak)
 		trail.Attachment0 = a0
 		trail.Attachment1 = a1
-		trail.Lifetime = 0.28
-		trail.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
-		trail.Transparency = NumberSequence.new(0.1, 1)
+		trail.Lifetime = 0.3
+		trail.LightEmission = 1
+		trail.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
+		trail.Transparency = NumberSequence.new(0.08, 1)
+
+		local pl = Instance.new("PointLight", streak)
+		pl.Color = color
+		pl.Brightness = if isArrow then 1.6 else 3.2
+		pl.Range = if isArrow then 10 else 18
 
 		local delayTime = (i - 1) * 0.06
 		task.delay(delayTime, function()
@@ -5091,11 +5672,14 @@ local function spawnSkyStreaks(center: Vector3, color: Color3, count: number, is
 				CFrame = CFrame.lookAt(hitPt, hitPt + (hitPt - startPt).Unit),
 			}):Play()
 			task.delay(0.22, function()
-				spawnBurstParticles(hitPt, color, if isArrow then 6 else 14)
-				spawnLightFlash(hitPt + Vector3.new(0, 1.5, 0), color, if isArrow then 1.5 else 3.2, if isArrow then 10 else 18, 0.28)
+				spawnBurstParticles(hitPt, color, if isArrow then 8 else 18, if isArrow then 16 else 24)
+				spawnLightFlash(hitPt + Vector3.new(0, 1.5, 0), color, if isArrow then 1.8 else 3.6, if isArrow then 12 else 20, 0.3)
+				if not isArrow then
+					spawnRing(hitPt + Vector3.new(0, 2.0, 0), 6.5, color, 0.38, false)
+				end
 			end)
 		end)
-		Debris:AddItem(streak, delayTime + 0.35)
+		Debris:AddItem(streak, delayTime + 0.38)
 	end
 end
 
@@ -5107,60 +5691,62 @@ local function spawnBasicEffect(payload: any)
 	local range: number = payload.range or 12
 
 	if classId == "knight" then
-		-- Double layered glowing crescent slash arcs + sparks + floor light flash
-		local slash1 = makeVFXPart(
+		-- Double glowing crescent slash arcs (inner white-hot core + outer gold/crimson Neon wave) + sparks
+		local tiltAngle = math.rad(if comboIndex == 1 then 14 else -22)
+		local slashOuter = makeVFXPart(
 			"SlashArcOuter",
-			GameConfig.PALETTE.BrightGold,
-			Vector3.new(9.0, 0.32, 4.8),
-			CFrame.lookAt(origin + dir * 5.2, origin + dir * 10) * CFrame.Angles(0, 0, math.rad(if comboIndex == 1 then 12 else -20)),
+			if comboIndex == 1 then GameConfig.PALETTE.BrightGold else Color3.fromRGB(255, 110, 62),
+			Vector3.new(9.6, 0.34, 5.2),
+			CFrame.lookAt(origin + dir * 5.2, origin + dir * 10) * CFrame.Angles(0, 0, tiltAngle),
 			Enum.PartType.Block,
-			0.18
+			0.16
 		)
-		local slash2 = makeVFXPart(
+		local slashInner = makeVFXPart(
 			"SlashArcInner",
 			Color3.new(1, 1, 1),
-			Vector3.new(6.8, 0.22, 3.2),
-			slash1.CFrame * CFrame.new(0, 0.1, -0.6),
+			Vector3.new(7.2, 0.22, 3.4),
+			slashOuter.CFrame * CFrame.new(0, 0.1, -0.6),
 			Enum.PartType.Block,
-			0.12
+			0.08
 		)
-		TweenService:Create(slash1, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = Vector3.new(12, 0.08, 7.0),
+		TweenService:Create(slashOuter, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.new(13.0, 0.08, 7.6),
 			Transparency = 1,
 		}):Play()
-		TweenService:Create(slash2, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = Vector3.new(9.5, 0.05, 5.2),
+		TweenService:Create(slashInner, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.new(10.0, 0.05, 5.5),
 			Transparency = 1,
 		}):Play()
-		spawnBurstParticles(origin + dir * 6, GameConfig.PALETTE.BrightGold, 8)
-		spawnLightFlash(origin + dir * 5, GameConfig.PALETTE.BrightGold, 2.8, 16, 0.2)
-		Debris:AddItem(slash1, 0.22)
-		Debris:AddItem(slash2, 0.18)
+		spawnBurstParticles(origin + dir * 6.0, GameConfig.PALETTE.BrightGold, 12, 20)
+		spawnLightFlash(origin + dir * 5.0, GameConfig.PALETTE.BrightGold, 3.2, 16, 0.22)
+		Debris:AddItem(slashOuter, 0.24)
+		Debris:AddItem(slashInner, 0.18)
 	else
 		local color = if classId == "mage" then Color3.fromRGB(74, 163, 255) else Color3.fromRGB(76, 209, 124)
 		local bolt = makeVFXPart(
 			"Projectile",
 			color,
-			if classId == "mage" then Vector3.new(1.2, 1.2, 1.2) else Vector3.new(0.28, 0.28, 3.0),
+			if classId == "mage" then Vector3.new(1.3, 1.3, 1.3) else Vector3.new(0.32, 0.32, 3.4),
 			CFrame.lookAt(origin, origin + dir * range),
 			if classId == "mage" then Enum.PartType.Ball else Enum.PartType.Block,
-			0.08
+			0.06
 		)
 		local a0 = Instance.new("Attachment", bolt)
-		a0.Position = Vector3.new(0, 0.35, 0)
+		a0.Position = Vector3.new(0, 0.38, 0)
 		local a1 = Instance.new("Attachment", bolt)
-		a1.Position = Vector3.new(0, -0.35, 0)
+		a1.Position = Vector3.new(0, -0.38, 0)
 		local trail = Instance.new("Trail", bolt)
 		trail.Attachment0 = a0
 		trail.Attachment1 = a1
-		trail.Lifetime = 0.22
-		trail.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
-		trail.Transparency = NumberSequence.new(0.15, 1)
+		trail.Lifetime = 0.24
+		trail.LightEmission = 1
+		trail.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
+		trail.Transparency = NumberSequence.new(0.12, 1)
 
 		local pl = Instance.new("PointLight", bolt)
 		pl.Color = color
-		pl.Brightness = 2.0
-		pl.Range = 12
+		pl.Brightness = 2.4
+		pl.Range = 14
 
 		local dest = origin + dir * range
 		TweenService:Create(bolt, TweenInfo.new(0.22, Enum.EasingStyle.Linear), {
@@ -5168,13 +5754,13 @@ local function spawnBasicEffect(payload: any)
 			Transparency = 0.85,
 		}):Play()
 		task.delay(0.2, function()
-			spawnBurstParticles(dest, color, 6)
+			spawnBurstParticles(dest, color, 8, 16)
 		end)
 		Debris:AddItem(bolt, 0.28)
 	end
 end
 
--- PoE-Style Vertical Loot Beam with 1.2s linger + auto-magnet flight into player's chest
+-- PoE-Style Vertical Loot Beam (0.7x24 studs + core + rising sparkles + pulsing ground ring + auto-magnet orb)
 local function spawnLootBeam(payload: any)
 	local pos: Vector3 = payload.position or Vector3.zero
 	local rarity: string = payload.rarity or "common"
@@ -5183,39 +5769,63 @@ local function spawnLootBeam(payload: any)
 	local rarDef = GameConfig.RARITIES[rarity]
 	local color = if rarDef then rarDef.color else GameConfig.PALETTE.BrightGold
 
-	local beamPos = Vector3.new(pos.X, 11, pos.Z)
+	local beamPos = Vector3.new(pos.X, 12, pos.Z)
 	local beam = makeVFXPart(
 		"LootBeam",
 		color,
-		Vector3.new(22, 0.7, 0.7),
+		Vector3.new(24, 0.7, 0.7),
 		CFrame.new(beamPos) * CFrame.Angles(0, 0, math.rad(90)),
 		Enum.PartType.Cylinder,
-		0.25
+		0.22
 	)
+	local coreBeam = makeVFXPart(
+		"LootBeamCore",
+		Color3.new(1, 1, 1),
+		Vector3.new(24, 0.22, 0.22),
+		CFrame.new(beamPos) * CFrame.Angles(0, 0, math.rad(90)),
+		Enum.PartType.Cylinder,
+		0.15
+	)
+
+	-- Expanding/pulsing ground ring colored by rarity
+	local groundRing = makeVFXPart(
+		"LootGroundRing",
+		color,
+		Vector3.new(0.16, 2.2, 2.2),
+		CFrame.new(pos.X, 0.22, pos.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Enum.PartType.Cylinder,
+		0.18
+	)
+	TweenService:Create(groundRing, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.12, 6.2, 6.2),
+		Transparency = 0.42,
+	}):Play()
 
 	local pl = Instance.new("PointLight", beam)
 	pl.Color = color
-	pl.Brightness = 3.2
-	pl.Range = 18
+	pl.Brightness = 3.5
+	pl.Range = 20
 
-	local em = Instance.new("ParticleEmitter", beam)
+	local em = Instance.new("ParticleEmitter", groundRing)
 	em.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	em.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
-	em.Size = NumberSequence.new(0.4, 0)
-	em.Lifetime = NumberRange.new(0.5, 1.0)
-	em.Speed = NumberRange.new(2, 6)
-	em.Rate = 22
+	em.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
+	em.Size = NumberSequence.new(0.45, 0)
+	em.Lifetime = NumberRange.new(0.6, 1.1)
+	em.Speed = NumberRange.new(4, 9)
+	em.EmissionDirection = Enum.NormalId.Right -- Cylinder rotated 90° on Z -> +Right is world +Up
+	em.SpreadAngle = Vector2.new(18, 18)
+	em.Rate = 28
 	em.LightEmission = 1
 
 	local gui = Instance.new("BillboardGui", beam)
-	gui.Size = UDim2.new(0, 170, 0, 32)
-	gui.StudsOffset = Vector3.new(0, 4, 0)
+	gui.Size = UDim2.new(0, 180, 0, 34)
+	gui.StudsOffset = Vector3.new(0, 4.2, 0)
 	gui.AlwaysOnTop = true
-	gui.MaxDistance = 80
+	gui.MaxDistance = 90
 	local txt = Instance.new("TextLabel", gui)
 	txt.Size = UDim2.fromScale(1, 1)
 	txt.BackgroundColor3 = GameConfig.PALETTE.DeepObsidian
-	txt.BackgroundTransparency = 0.25
+	txt.BackgroundTransparency = 0.18
 	txt.TextColor3 = color
 	txt.Font = Enum.Font.GothamBold
 	txt.TextScaled = true
@@ -5223,19 +5833,29 @@ local function spawnLootBeam(payload: any)
 	Instance.new("UICorner", txt).CornerRadius = UDim.new(0, 5)
 	local st = Instance.new("UIStroke", txt)
 	st.Color = color
-	st.Thickness = 1.5
+	st.Thickness = 2.0
 
 	VFXController.playSound("loot")
 
-	-- After 1.2s, fade beam and magnet-fly glowing orb into player's chest
+	-- After 1.2s linger, fade beam & ring and magnet-fly glowing orb into player's chest (0.45s)
 	task.delay(1.2, function()
 		if beam.Parent then
 			TweenService:Create(beam, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+		end
+		if coreBeam.Parent then
+			TweenService:Create(coreBeam, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+		end
+		if groundRing.Parent then
+			TweenService:Create(groundRing, TweenInfo.new(0.35), { Transparency = 1 }):Play()
 			em.Rate = 0
 		end
 		local plr = if targetUserId then Players:GetPlayerByUserId(targetUserId) else localPlayer
 		local hrp = plr and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local orb = makeVFXPart("LootOrb", color, Vector3.new(1.1, 1.1, 1.1), CFrame.new(pos.X, 1.8, pos.Z), Enum.PartType.Ball, 0.05)
+		local orb = makeVFXPart("LootOrb", color, Vector3.new(1.15, 1.15, 1.15), CFrame.new(pos.X, 1.8, pos.Z), Enum.PartType.Ball, 0.05)
+		local orbPl = Instance.new("PointLight", orb)
+		orbPl.Color = color
+		orbPl.Brightness = 2.4
+		orbPl.Range = 12
 		local dest = if hrp then hrp.Position else Vector3.new(pos.X, 3.0, pos.Z)
 		TweenService:Create(orb, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 			Position = dest,
@@ -5250,6 +5870,8 @@ local function spawnLootBeam(payload: any)
 		Debris:AddItem(orb, 0.5)
 	end)
 	Debris:AddItem(beam, 1.85)
+	Debris:AddItem(coreBeam, 1.85)
+	Debris:AddItem(groundRing, 1.85)
 end
 
 function VFXController.handleCombatVFX(eventName: string, payload: any)
@@ -5266,12 +5888,12 @@ function VFXController.handleCombatVFX(eventName: string, payload: any)
 			VFXController.spawnPopup(pos, "-" .. tostring(amt), Color3.fromRGB(255, 92, 92), 1.05)
 			VFXController.shake(0.32, 0.14)
 		elseif payload.isCrit then
-			VFXController.spawnPopup(pos, tostring(amt) .. "!", GameConfig.PALETTE.BrightGold, GameConfig.COMBAT.CritScale)
+			VFXController.spawnPopup(pos, "💥 " .. tostring(amt) .. "!", Color3.fromRGB(255, 192, 52), GameConfig.COMBAT.CritScale)
 			VFXController.playSound("crit")
 			VFXController.shake(GameConfig.COMBAT.ShakeHeavy, 0.18)
 			VFXController.hitstop()
 		else
-			VFXController.spawnPopup(pos, tostring(amt), GameConfig.PALETTE.Cream, if payload.isHeavy then 1.2 else 1.0)
+			VFXController.spawnPopup(pos, tostring(amt), Color3.new(1, 1, 1), if payload.isHeavy then 1.2 else 1.0)
 			VFXController.playSound("hit")
 			if payload.isHeavy then
 				VFXController.shake(GameConfig.COMBAT.ShakeLight, 0.12)
@@ -5291,24 +5913,62 @@ function VFXController.handleCombatVFX(eventName: string, payload: any)
 			VFXController.playSound("swing")
 		end
 	elseif eventName == "skillCast" then
-		local color = GameConfig.PALETTE.BrightGold
-		if payload.classId == "mage" then
-			color = Color3.fromRGB(74, 163, 255)
-		elseif payload.classId == "ranger" then
-			color = Color3.fromRGB(76, 209, 124)
-		end
+		local color = resolveClassColor(payload.classId, payload.subclassId)
 		local origin = payload.origin or Vector3.zero
 		local radius = payload.radius or 14
 		local skId = payload.skillId or ""
 
-		spawnRing(origin, radius, color, 0.55, true)
-		spawnLightFlash(origin + Vector3.new(0, 2, 0), color, 3.6, radius * 1.4, 0.4)
-		spawnBurstParticles(origin, color, 16)
+		-- Base ground shockwave + spinning rune circle + light flash + spark burst
+		spawnRing(origin, radius, color, 0.58, true)
+		spawnLightFlash(origin + Vector3.new(0, 2.2, 0), color, 3.8, radius * 1.5, 0.45)
+		spawnBurstParticles(origin + Vector3.new(0, 0.6, 0), color, 18, 22)
 
-		if skId == "starfall" or skId == "supernova" then
+		-- Skill-specific multi-layered PoE VFX
+		if skId == "whirlwind" then
+			spawnCycloneBlades(origin, radius, Color3.fromRGB(255, 165, 62), 0.55, 3)
+			spawnBurstParticles(origin + Vector3.new(0, 1.5, 0), GameConfig.PALETTE.BrightGold, 22, 24)
+		elseif skId == "cinder_cleave" then
+			spawnCycloneBlades(origin, radius * 1.1, Color3.fromRGB(255, 88, 38), 0.5, 4)
+			spawnSolarPillarAndCracks(origin, radius, Color3.fromRGB(255, 102, 42), 0.55)
+		elseif skId == "sunbreaker" or skId == "dawn_bastion" then
+			spawnSolarPillarAndCracks(origin, radius, if skId == "dawn_bastion" then Color3.fromRGB(255, 225, 125) else GameConfig.PALETTE.BrightGold, 0.68)
+			if payload.userId == localPlayer.UserId then
+				VFXController.shake(GameConfig.COMBAT.ShakeHeavy, 0.25)
+				VFXController.hitstop()
+			end
+		elseif skId == "aegis" then
+			local dome = makeVFXPart("AegisDome", GameConfig.PALETTE.BrightGold, Vector3.new(4, 4, 4), CFrame.new(origin + Vector3.new(0, 1.2, 0)), Enum.PartType.Ball, 0.45)
+			TweenService:Create(dome, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = Vector3.new(10.5, 10.5, 10.5),
+				Transparency = 1,
+			}):Play()
+			Debris:AddItem(dome, 0.5)
+		elseif skId == "frostnova" then
+			spawnFrostSpikes(origin, radius, Color3.fromRGB(96, 204, 255), 8)
+			spawnBurstParticles(origin + Vector3.new(0, 0.8, 0), Color3.fromRGB(165, 238, 255), 24, 22)
+		elseif skId == "starfall" then
 			spawnSkyStreaks(origin, Color3.fromRGB(255, 164, 64), 4, false)
+			spawnChainLightning(origin, radius, Color3.fromRGB(127, 227, 240), 0.35)
+		elseif skId == "supernova" then
+			spawnSkyStreaks(origin, Color3.fromRGB(165, 110, 255), 6, false)
+			spawnSolarPillarAndCracks(origin, radius * 1.1, Color3.fromRGB(130, 195, 255), 0.72)
+			spawnChainLightning(origin, radius * 1.2, Color3.fromRGB(127, 227, 240), 0.45)
+			if payload.userId == localPlayer.UserId then
+				VFXController.shake(0.8, 0.28)
+				VFXController.hitstop()
+			end
+		elseif skId == "blink" or skId == "chrono_rift" then
+			spawnChainLightning(origin, radius, if skId == "chrono_rift" then Color3.fromRGB(185, 103, 255) else Color3.fromRGB(127, 227, 240), 0.38)
 		elseif skId == "volley" or skId == "barrage" or skId == "phantom_volley" then
-			spawnSkyStreaks(origin, Color3.fromRGB(76, 209, 124), 5, true)
+			spawnSkyStreaks(origin, if skId == "phantom_volley" then Color3.fromRGB(165, 130, 255) else Color3.fromRGB(76, 209, 124), 5, true)
+		elseif skId == "windtrap" then
+			spawnCycloneBlades(origin, radius * 0.7, Color3.fromRGB(76, 209, 124), 0.75, 2)
+		elseif skId == "sky_piercer" then
+			spawnPiercingBeam(origin, payload.dir or Vector3.new(0, 0, -1), Color3.fromRGB(76, 209, 124), 48, 0.38)
+			if payload.userId == localPlayer.UserId then
+				VFXController.shake(GameConfig.COMBAT.ShakeHeavy, 0.22)
+				VFXController.hitstop()
+			end
 		end
 
 		local actor = if payload.userId then Players:GetPlayerByUserId(payload.userId) else nil
@@ -5320,7 +5980,9 @@ function VFXController.handleCombatVFX(eventName: string, payload: any)
 			VFXController.shake(GameConfig.COMBAT.ShakeLight, 0.16)
 		end
 	elseif eventName == "dash" then
-		spawnRing(payload.origin or Vector3.zero, 5.5, Color3.fromRGB(127, 227, 240), 0.3, false)
+		local origin = payload.origin or Vector3.zero
+		spawnRing(origin, 6.2, Color3.fromRGB(127, 227, 240), 0.3, false)
+		spawnBurstParticles(origin + Vector3.new(0, 0.6, 0), Color3.fromRGB(127, 227, 240), 14, 18)
 		if payload.userId then
 			local actor = Players:GetPlayerByUserId(payload.userId)
 			if actor and actor.Character then
@@ -5338,6 +6000,7 @@ function VFXController.handleCombatVFX(eventName: string, payload: any)
 		VFXController.spawnPopup((payload.position or Vector3.zero) + Vector3.new(0, 3.5, 0), "HEALED!", Color3.fromRGB(76, 209, 124), 1.25)
 		VFXController.playSound("levelUp")
 	elseif eventName == "bossStagger" then
+		spawnSolarPillarAndCracks(payload.position or Vector3.zero, 20, GameConfig.PALETTE.StaggerYellow, 0.65)
 		spawnRing(payload.position or Vector3.zero, 20, GameConfig.PALETTE.StaggerYellow, 0.65, true)
 		spawnLightFlash((payload.position or Vector3.zero) + Vector3.new(0, 4, 0), GameConfig.PALETTE.StaggerYellow, 4.5, 30, 0.5)
 		VFXController.spawnPopup((payload.position or Vector3.zero) + Vector3.new(0, 6, 0), "STAGGER BREAK!", GameConfig.PALETTE.StaggerYellow, 1.55)
@@ -5349,8 +6012,7 @@ end
 
 return VFXController
 ]==]
-
-CLIENT_MOD_SOURCES['CombatController'] = [==[
+CLIENT_MOD_SOURCES.CombatController = [==[
 --!strict
 -- CombatController.luau
 -- PoE-2 / Torchlight style Isometric ARPG Camera (FOV 35, Yaw 45°, Pitch -50°, scroll zoom 38-68),
@@ -5486,8 +6148,54 @@ local function getAimDirection(): Vector3?
 	return hrp.CFrame.LookVector
 end
 
+local function getProfileTrailTint(): Color3
+	if not currentProfile then
+		return GameConfig.PALETTE.BrightGold
+	end
+	if currentProfile.subclassId and ClassData.AWAKENINGS[currentProfile.subclassId] then
+		return ClassData.AWAKENINGS[currentProfile.subclassId].color
+	end
+	local rarity = nil
+	if currentProfile.equipped and currentProfile.equipped.weapon and currentProfile.equipped.weapon.rarity then
+		rarity = currentProfile.equipped.weapon.rarity
+	elseif currentProfile.weaponRarity then
+		rarity = currentProfile.weaponRarity
+	end
+	if rarity and GameConfig.RARITIES[rarity] then
+		return GameConfig.RARITIES[rarity].color
+	end
+	local cls = ClassData.CLASSES[currentProfile.classId]
+	return if cls then cls.color else GameConfig.PALETTE.BrightGold
+end
+
+local function refreshCharacterVFX(char: Model?)
+	if not char or not char.Parent then
+		return
+	end
+	local classId = currentProfile and currentProfile.classId or "knight"
+	local subclassId = currentProfile and currentProfile.subclassId or nil
+	VFXController.attachWeaponTrail(char, getProfileTrailTint())
+	VFXController.ensureClassAura(char, classId, subclassId)
+end
+
+local function hookCharacter(char: Model)
+	refreshCharacterVFX(char)
+	task.delay(0.4, function()
+		refreshCharacterVFX(char)
+	end)
+	task.delay(1.2, function()
+		refreshCharacterVFX(char)
+	end)
+	char.ChildAdded:Connect(function()
+		task.defer(function()
+			refreshCharacterVFX(char)
+		end)
+	end)
+end
+
 function CombatController.setProfile(profile: any)
 	currentProfile = profile
+	refreshCharacterVFX(localPlayer.Character)
 end
 
 function CombatController.getSkillIdForSlot(slotIndex: number): string?
@@ -5551,6 +6259,11 @@ end
 function CombatController.init(remotes: Folder, uiController: any)
 	remotesRef = remotes
 	uiRef = uiController
+
+	if localPlayer.Character then
+		hookCharacter(localPlayer.Character)
+	end
+	localPlayer.CharacterAdded:Connect(hookCharacter)
 
 	local isoDir = Vector3.new(
 		math.cos(CAM_YAW) * math.cos(CAM_PITCH),
@@ -5689,8 +6402,7 @@ end
 
 return CombatController
 ]==]
-
-CLIENT_MOD_SOURCES['UIFactory'] = [==[
+CLIENT_MOD_SOURCES.UIFactory = [==[
 --!strict
 -- UIFactory.luau
 -- Multi-layered, beveled Dark Obsidian & Sun-Gold ARPG UI builders (Path of Exile / Diablo inspired).
@@ -5705,6 +6417,12 @@ local UIFactory = {}
 
 local P = GameConfig.PALETTE
 
+local OBSIDIAN_BASE = Color3.fromRGB(14, 17, 26)
+local OBSIDIAN_TOP = Color3.fromRGB(28, 34, 50)
+local OBSIDIAN_BOT = Color3.fromRGB(9, 11, 18)
+local ANTIQUE_GOLD = Color3.fromRGB(214, 168, 76)
+local GOLD_SPECULAR = Color3.fromRGB(255, 232, 165)
+
 function UIFactory.addCorner(parent: Instance, radius: number?): UICorner
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, radius or 8)
@@ -5714,8 +6432,8 @@ end
 
 function UIFactory.addStroke(parent: Instance, color: Color3?, thickness: number?, transparency: number?): UIStroke
 	local s = Instance.new("UIStroke")
-	s.Color = color or P.SunGold
-	s.Thickness = thickness or 1.8
+	s.Color = color or ANTIQUE_GOLD
+	s.Thickness = thickness or 1.6
 	s.Transparency = transparency or 0
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Parent = parent
@@ -5737,16 +6455,19 @@ function UIFactory.panel(parent: Instance, props: { [string]: any }): Frame
 	f.Size = props.Size or UDim2.fromScale(0.2, 0.1)
 	f.Position = props.Position or UDim2.fromScale(0, 0)
 	f.AnchorPoint = props.AnchorPoint or Vector2.zero
-	f.BackgroundColor3 = props.Color or Color3.fromRGB(16, 20, 32)
+	f.BackgroundColor3 = props.Color or OBSIDIAN_BASE
 	f.BackgroundTransparency = if props.Transparency ~= nil then props.Transparency else 0.06
 	f.BorderSizePixel = 0
 	f.Visible = if props.Visible ~= nil then props.Visible else true
+	if props.ZIndex then
+		f.ZIndex = props.ZIndex
+	end
 	f.Parent = parent
 
 	local radius = props.Radius or 10
 	UIFactory.addCorner(f, radius)
-	UIFactory.addGradient(f, Color3.fromRGB(28, 34, 52), Color3.fromRGB(11, 14, 22), 90)
-	UIFactory.addStroke(f, props.BorderColor or Color3.fromRGB(212, 166, 74), props.BorderThickness or 1.8, 0)
+	UIFactory.addGradient(f, props.GradTop or OBSIDIAN_TOP, props.GradBot or OBSIDIAN_BOT, 90)
+	UIFactory.addStroke(f, props.BorderColor or ANTIQUE_GOLD, props.BorderThickness or 1.6, props.BorderTransparency or 0)
 
 	-- Inner inset specular highlight frame (double-bevel RPG frame)
 	if props.InnerBevel ~= false then
@@ -5756,13 +6477,17 @@ function UIFactory.panel(parent: Instance, props: { [string]: any }): Frame
 		inner.Size = UDim2.new(1, -4, 1, -4)
 		inner.BackgroundTransparency = 1
 		inner.BorderSizePixel = 0
+		if props.ZIndex then
+			inner.ZIndex = props.ZIndex
+		end
 		inner.Parent = f
 		UIFactory.addCorner(inner, math.max(2, radius - 2))
-		UIFactory.addStroke(inner, Color3.fromRGB(255, 232, 165), 1, 0.72)
+		UIFactory.addStroke(inner, GOLD_SPECULAR, 1, 0.72)
 	end
 	return f
 end
 
+-- Crisp non-stretched label (defaults to TextScaled = false, TextSize = 13)
 function UIFactory.label(parent: Instance, props: { [string]: any }): TextLabel
 	local l = Instance.new("TextLabel")
 	l.Name = props.Name or "Label"
@@ -5773,72 +6498,126 @@ function UIFactory.label(parent: Instance, props: { [string]: any }): TextLabel
 	l.Text = props.Text or ""
 	l.TextColor3 = props.Color or P.Cream
 	l.Font = props.Font or Enum.Font.GothamBold
-	l.TextScaled = if props.TextScaled ~= nil then props.TextScaled else true
+
+	local useScaled = props.TextScaled == true
+	l.TextScaled = useScaled
+	if not useScaled then
+		l.TextSize = props.TextSize or 13
+	end
+
 	l.TextXAlignment = props.XAlign or Enum.TextXAlignment.Left
 	l.TextYAlignment = props.YAlign or Enum.TextYAlignment.Center
 	l.TextWrapped = if props.Wrapped ~= nil then props.Wrapped else false
-	l.TextStrokeColor3 = Color3.fromRGB(8, 10, 16)
-	l.TextStrokeTransparency = if props.Stroke == true then 0.35 else 1
+	l.TextTruncate = props.TextTruncate or Enum.TextTruncate.None
+	l.TextStrokeColor3 = Color3.fromRGB(6, 8, 14)
+	l.TextStrokeTransparency = if props.Stroke == true then 0.25 else (props.StrokeTransparency or 1)
+	if props.ZIndex then
+		l.ZIndex = props.ZIndex
+	end
 	l.Parent = parent
 	return l
 end
 
--- Metallic beveled button with hover highlight & press scale feedback
+-- Metallic beveled button with hover glow & click bounce (UIScale 0.95 -> 1.0)
 function UIFactory.button(parent: Instance, props: { [string]: any }): TextButton
-	local baseColor = props.Color or Color3.fromRGB(28, 35, 54)
+	local baseColor = props.Color or Color3.fromRGB(24, 30, 46)
+	local borderColor = props.BorderColor or ANTIQUE_GOLD
 	local b = Instance.new("TextButton")
 	b.Name = props.Name or "Button"
 	b.Size = props.Size or UDim2.fromOffset(100, 36)
 	b.Position = props.Position or UDim2.fromScale(0, 0)
 	b.AnchorPoint = props.AnchorPoint or Vector2.zero
 	b.BackgroundColor3 = baseColor
+	b.BackgroundTransparency = if props.Transparency ~= nil then props.Transparency else 0
 	b.BorderSizePixel = 0
 	b.AutoButtonColor = false
 	b.Text = props.Text or ""
 	b.TextColor3 = props.TextColor or P.Cream
 	b.Font = props.Font or Enum.Font.GothamBold
-	b.TextScaled = if props.TextScaled ~= nil then props.TextScaled else true
+
+	local useScaled = props.TextScaled == true
+	b.TextScaled = useScaled
+	if not useScaled then
+		b.TextSize = props.TextSize or 13
+	end
+	b.TextTruncate = props.TextTruncate or Enum.TextTruncate.AtEnd
+	if props.ZIndex then
+		b.ZIndex = props.ZIndex
+	end
 	b.Parent = parent
 
 	UIFactory.addCorner(b, props.Radius or 8)
-	local topCol = baseColor:Lerp(Color3.new(1, 1, 1), 0.16)
-	local botCol = baseColor:Lerp(Color3.new(0, 0, 0), 0.28)
+	local topCol = props.GradTop or baseColor:Lerp(Color3.new(1, 1, 1), 0.16)
+	local botCol = props.GradBot or baseColor:Lerp(Color3.new(0, 0, 0), 0.30)
 	UIFactory.addGradient(b, topCol, botCol, 90)
-	local stroke = UIFactory.addStroke(b, props.BorderColor or Color3.fromRGB(212, 166, 74), props.BorderThickness or 1.5, 0)
+	local stroke = UIFactory.addStroke(b, borderColor, props.BorderThickness or 1.6, 0)
 
 	local scale = Instance.new("UIScale")
 	scale.Scale = 1
 	scale.Parent = b
 
+	local hoverStrokeColor = Color3.fromRGB(255, 224, 138)
+	local hoverBg = baseColor:Lerp(Color3.new(1, 1, 1), 0.14)
+
 	b.MouseEnter:Connect(function()
-		TweenService:Create(stroke, TweenInfo.new(0.12), { Color = Color3.fromRGB(255, 224, 138) }):Play()
-		TweenService:Create(b, TweenInfo.new(0.12), { BackgroundColor3 = baseColor:Lerp(Color3.new(1, 1, 1), 0.12) }):Play()
+		local curBorder = b:GetAttribute("RestBorderColor") :: Color3? or borderColor
+		TweenService:Create(stroke, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Color = hoverStrokeColor,
+			Thickness = (props.BorderThickness or 1.6) + 0.4,
+		}):Play()
+		TweenService:Create(b, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			BackgroundColor3 = hoverBg,
+		}):Play()
+		if curBorder then
+			-- keep attribute alive
+		end
 	end)
 	b.MouseLeave:Connect(function()
-		TweenService:Create(stroke, TweenInfo.new(0.12), { Color = props.BorderColor or Color3.fromRGB(212, 166, 74) }):Play()
-		TweenService:Create(b, TweenInfo.new(0.12), { BackgroundColor3 = baseColor }):Play()
-		TweenService:Create(scale, TweenInfo.new(0.1), { Scale = 1 }):Play()
+		local restBorder = b:GetAttribute("RestBorderColor") :: Color3? or borderColor
+		TweenService:Create(stroke, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Color = restBorder,
+			Thickness = props.BorderThickness or 1.6,
+		}):Play()
+		TweenService:Create(b, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			BackgroundColor3 = baseColor,
+		}):Play()
+		TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
 	end)
 	b.MouseButton1Down:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.06), { Scale = 0.94 }):Play()
+		TweenService:Create(scale, TweenInfo.new(0.06, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Scale = 0.95,
+		}):Play()
 	end)
 	b.MouseButton1Up:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.08), { Scale = 1 }):Play()
+		TweenService:Create(scale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
 	end)
 
 	return b
 end
 
-function UIFactory.bar(parent: Instance, name: string, pos: UDim2, size: UDim2, fillColor: Color3, fillBottom: Color3?): (Frame, Frame, TextLabel)
+function UIFactory.bar(
+	parent: Instance,
+	name: string,
+	pos: UDim2,
+	size: UDim2,
+	fillColor: Color3,
+	fillBottom: Color3?,
+	textSize: number?
+): (Frame, Frame, TextLabel)
 	local back = Instance.new("Frame")
 	back.Name = name
 	back.Position = pos
 	back.Size = size
-	back.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
+	back.BackgroundColor3 = Color3.fromRGB(10, 12, 20)
 	back.BorderSizePixel = 0
+	back.ClipsDescendants = true
 	back.Parent = parent
 	UIFactory.addCorner(back, 5)
-	UIFactory.addStroke(back, Color3.fromRGB(120, 98, 56), 1.2, 0.25)
+	UIFactory.addStroke(back, Color3.fromRGB(130, 102, 54), 1.2, 0.25)
 
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
@@ -5858,34 +6637,55 @@ function UIFactory.bar(parent: Instance, name: string, pos: UDim2, size: UDim2, 
 		XAlign = Enum.TextXAlignment.Center,
 		Color = P.Cream,
 		Text = "",
+		TextSize = textSize or 11,
+		TextScaled = false,
 		Stroke = true,
 	})
+	txt.ZIndex = 3
 	return back, fill, txt
 end
 
--- PoE / Diablo circular liquid orb (Health / Mana Globe)
-function UIFactory.globe(parent: Instance, name: string, pos: UDim2, anchor: Vector2, topColor: Color3, botColor: Color3, ringColor: Color3): (Frame, Frame, TextLabel)
+-- PoE / Diablo 104x104 circular liquid orb (Health / Mana Globe) with double gold rim & crest label
+function UIFactory.globe(
+	parent: Instance,
+	name: string,
+	pos: UDim2,
+	anchor: Vector2,
+	topColor: Color3,
+	botColor: Color3,
+	ringColor: Color3,
+	crestText: string?
+): (Frame, Frame, TextLabel)
 	local outer = Instance.new("Frame")
 	outer.Name = name
 	outer.AnchorPoint = anchor
 	outer.Position = pos
-	outer.Size = UDim2.fromOffset(102, 102)
-	outer.BackgroundColor3 = Color3.fromRGB(12, 14, 22)
+	outer.Size = UDim2.fromOffset(104, 104)
+	outer.BackgroundColor3 = Color3.fromRGB(10, 12, 20)
 	outer.BorderSizePixel = 0
 	outer.Parent = parent
-	UIFactory.addCorner(outer, 51)
+
+	local outerCorner = Instance.new("UICorner")
+	outerCorner.CornerRadius = UDim.new(1, 0)
+	outerCorner.Parent = outer
 	UIFactory.addStroke(outer, ringColor, 2.5, 0)
 
+	-- Inner glass socket with circular mask
 	local innerRim = Instance.new("Frame")
-	innerRim.Position = UDim2.fromOffset(3, 3)
-	innerRim.Size = UDim2.new(1, -6, 1, -6)
+	innerRim.Name = "GlassMask"
+	innerRim.Position = UDim2.fromOffset(4, 4)
+	innerRim.Size = UDim2.new(1, -8, 1, -8)
 	innerRim.BackgroundColor3 = Color3.fromRGB(8, 10, 18)
 	innerRim.BorderSizePixel = 0
 	innerRim.ClipsDescendants = true
 	innerRim.Parent = outer
-	UIFactory.addCorner(innerRim, 48)
-	UIFactory.addStroke(innerRim, Color3.fromRGB(255, 232, 165), 1, 0.55)
 
+	local innerCorner = Instance.new("UICorner")
+	innerCorner.CornerRadius = UDim.new(1, 0)
+	innerCorner.Parent = innerRim
+	UIFactory.addStroke(innerRim, GOLD_SPECULAR, 1.2, 0.5)
+
+	-- Bottom-anchored liquid fill
 	local fill = Instance.new("Frame")
 	fill.Name = "LiquidFill"
 	fill.AnchorPoint = Vector2.new(0, 1)
@@ -5896,46 +6696,88 @@ function UIFactory.globe(parent: Instance, name: string, pos: UDim2, anchor: Vec
 	fill.Parent = innerRim
 	UIFactory.addGradient(fill, topColor, botColor, 90)
 
-	-- Glossy specular highlight crescent at top-left
+	-- Subtle liquid meniscus shimmer line at top of fill
+	local meniscus = Instance.new("Frame")
+	meniscus.Name = "Meniscus"
+	meniscus.Size = UDim2.new(1, 0, 0, 3)
+	meniscus.Position = UDim2.fromScale(0, 0)
+	meniscus.BackgroundColor3 = Color3.new(1, 1, 1)
+	meniscus.BackgroundTransparency = 0.68
+	meniscus.BorderSizePixel = 0
+	meniscus.Parent = fill
+
+	-- Glossy top-left white crescent highlight
 	local gloss = Instance.new("Frame")
 	gloss.Name = "GlassGloss"
-	gloss.Position = UDim2.new(0.14, 0, 0.1, 0)
-	gloss.Size = UDim2.new(0.38, 0, 0.24, 0)
+	gloss.Position = UDim2.new(0.14, 0, 0.09, 0)
+	gloss.Size = UDim2.new(0.42, 0, 0.25, 0)
 	gloss.BackgroundColor3 = Color3.new(1, 1, 1)
 	gloss.BackgroundTransparency = 0.78
 	gloss.BorderSizePixel = 0
 	gloss.Rotation = -28
 	gloss.ZIndex = 3
 	gloss.Parent = innerRim
-	UIFactory.addCorner(gloss, 20)
+	local glossCorner = Instance.new("UICorner")
+	glossCorner.CornerRadius = UDim.new(1, 0)
+	glossCorner.Parent = gloss
 
+	-- Centered bold value text
 	local txt = UIFactory.label(outer, {
 		Name = "ValueText",
-		Size = UDim2.new(0.88, 0, 0.36, 0),
-		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(0.9, 0, 0, 24),
+		Position = UDim2.fromScale(0.5, 0.48),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		XAlign = Enum.TextXAlignment.Center,
 		Color = P.Cream,
 		Text = "—",
+		TextSize = 14,
+		TextScaled = false,
 		Stroke = true,
 	})
 	txt.ZIndex = 5
+
+	-- Small crest label ("HP" / "MP") at bottom rim in antique gold
+	if crestText and crestText ~= "" then
+		local crestBg = Instance.new("Frame")
+		crestBg.Name = "CrestBadge"
+		crestBg.AnchorPoint = Vector2.new(0.5, 1)
+		crestBg.Position = UDim2.new(0.5, 0, 1, 4)
+		crestBg.Size = UDim2.fromOffset(32, 16)
+		crestBg.BackgroundColor3 = OBSIDIAN_BASE
+		crestBg.BorderSizePixel = 0
+		crestBg.ZIndex = 6
+		crestBg.Parent = outer
+		UIFactory.addCorner(crestBg, 6)
+		UIFactory.addStroke(crestBg, ANTIQUE_GOLD, 1.2, 0.1)
+
+		UIFactory.label(crestBg, {
+			Name = "CrestText",
+			Size = UDim2.fromScale(1, 1),
+			XAlign = Enum.TextXAlignment.Center,
+			Text = crestText,
+			Color = ANTIQUE_GOLD,
+			TextSize = 10,
+			TextScaled = false,
+			ZIndex = 7,
+		})
+	end
+
 	return outer, fill, txt
 end
 
 return UIFactory
 ]==]
-
-CLIENT_MOD_SOURCES['UIController'] = [==[
+CLIENT_MOD_SOURCES.UIController = [==[
 --!strict
 -- UIController.luau
 -- Path of Exile / Diablo-Grade Dark Obsidian & Sun-Gold ARPG HUD:
---   - Bottom-Center Action Dock with Crimson Health Globe (102x102), Sapphire Mana Globe (102x102),
---     6 beveled action slots (1-4, Q Dash, R Ruby Flask) with keybind pills, currency/CP ribbon & 8px Golden EXP bar
+--   - Bottom-Center Action Dock (680x112) with 104x104 Crimson HP & Sapphire MP Globes,
+--     444x110 beveled skill/flask tray, 6x 62x62 slots with emblems/keybinds/MP pills/timers,
+--     status ribbon (Lv/Class + Gold/Shards/CP pills) & slim 8px Golden EXP bar
 --   - Mobile/Tablet radial touch cluster preserved
---   - Top-Center tapered Zone Banner + 480x68 Boss HP & Yellow Stagger Gauge
---   - Top-Right menu pills + styled QuestTracker card
---   - Upgraded 620x470 ModalWindow with dark backdrop, 1-click category tabs & centerpiece Forge Anvil card
+--   - Top-Center Zone Pill (220x30) + segmented Boss HP & Stagger Bar (480x68)
+--   - Top-Right Compact 38x38 RPG Icon Toolbar with corner keybinds & hover tooltips + Quest Tracker (230x68)
+--   - Tabbed RPG Modal Window (640x460) with pop-in animation & Rarity-colored gradient item cards
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -5954,6 +6796,7 @@ local VFXController = require(script.Parent:WaitForChild("VFXController"))
 local UIController = {}
 
 local P = GameConfig.PALETTE
+local ANTIQUE_GOLD = Color3.fromRGB(214, 168, 76)
 local localPlayer = Players.LocalPlayer
 local remotesRef: Folder? = nil
 local combatRef: any = nil
@@ -5988,12 +6831,54 @@ local notifyFrame: Frame
 local notifyLbl: TextLabel
 local modalBackdrop: Frame
 local modalOverlay: Frame
+local modalScale: UIScale
 local modalTitleLbl: TextLabel
 local modalScroll: ScrollingFrame
 local modalTabs: { [string]: TextButton } = {}
 local skillCooldownOverlays: { [string]: Frame } = {}
+local skillCooldownTimers: { [string]: TextLabel } = {}
+local skillCooldownTokens: { [string]: number } = {}
 local skillButtons: { [number]: TextButton } = {}
 local potionBtnRef: TextButton? = nil
+local lastHpRatio = -1
+local lastMpRatio = -1
+
+-- Emblem icons for skills, classes, and actions
+local SKILL_EMBLEMS: { [string]: string } = {
+	-- Knight
+	whirlwind = "⚔️",
+	aegis = "🛡️",
+	sunbreaker = "☀️",
+	dawn_bastion = "👑",
+	cinder_cleave = "🔥",
+	-- Mage
+	frostnova = "❄️",
+	starfall = "☄️",
+	blink = "✨",
+	supernova = "🌟",
+	chrono_rift = "🌀",
+	-- Ranger
+	volley = "🏹",
+	windtrap = "🌪️",
+	barrage = "⚡",
+	sky_piercer = "💫",
+	phantom_volley = "🗡️",
+}
+
+local CLASS_SLOT_TINTS: { [string]: { top: Color3, bot: Color3 } } = {
+	knight = { top = Color3.fromRGB(78, 32, 28), bot = Color3.fromRGB(28, 12, 14) },
+	mage = { top = Color3.fromRGB(28, 52, 92), bot = Color3.fromRGB(12, 20, 42) },
+	ranger = { top = Color3.fromRGB(28, 68, 42), bot = Color3.fromRGB(12, 28, 18) },
+}
+
+local RARITY_CARD_GRADIENTS: { [string]: { top: Color3, bot: Color3 } } = {
+	common = { top = Color3.fromRGB(44, 50, 64), bot = Color3.fromRGB(20, 24, 34) },
+	uncommon = { top = Color3.fromRGB(26, 62, 42), bot = Color3.fromRGB(14, 28, 20) },
+	rare = { top = Color3.fromRGB(24, 52, 88), bot = Color3.fromRGB(12, 24, 42) },
+	epic = { top = Color3.fromRGB(62, 32, 92), bot = Color3.fromRGB(26, 14, 40) },
+	legendary = { top = Color3.fromRGB(92, 66, 22), bot = Color3.fromRGB(36, 24, 10) },
+	mythic = { top = Color3.fromRGB(98, 26, 36), bot = Color3.fromRGB(38, 10, 16) },
+}
 
 local function clearChildren(container: Instance)
 	for _, c in ipairs(container:GetChildren()) do
@@ -6061,7 +6946,7 @@ end
 
 function UIController.setZone(zoneName: string)
 	if zoneLbl then
-		zoneLbl.Text = string.upper(zoneName)
+		zoneLbl.Text = string.format("❖ %s ❖", zoneName)
 	end
 end
 
@@ -6087,13 +6972,37 @@ function UIController.triggerCooldown(skillId: string, duration: number)
 	if not ov then
 		return
 	end
+	local timerLbl = skillCooldownTimers[skillId]
+	local token = (skillCooldownTokens[skillId] or 0) + 1
+	skillCooldownTokens[skillId] = token
+
 	ov.Size = UDim2.fromScale(1, 1)
 	ov.Visible = true
 	TweenService:Create(ov, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
 		Size = UDim2.fromScale(1, 0),
 	}):Play()
+
+	if timerLbl then
+		timerLbl.Visible = true
+		local endTime = os.clock() + duration
+		task.spawn(function()
+			while skillCooldownTokens[skillId] == token do
+				local rem = endTime - os.clock()
+				if rem <= 0 then
+					break
+				end
+				timerLbl.Text = if rem >= 10 then string.format("%ds", math.ceil(rem)) else string.format("%.1fs", rem)
+				task.wait(0.1)
+			end
+			if skillCooldownTokens[skillId] == token then
+				timerLbl.Visible = false
+				timerLbl.Text = ""
+			end
+		end)
+	end
+
 	task.delay(duration, function()
-		if ov.Parent then
+		if skillCooldownTokens[skillId] == token and ov.Parent then
 			ov.Visible = false
 		end
 	end)
@@ -6104,6 +7013,8 @@ local function refreshSkillBarLabels()
 		return
 	end
 	local cls = ClassData.CLASSES[profile.classId] or ClassData.CLASSES.knight
+	local tint = CLASS_SLOT_TINTS[profile.classId] or CLASS_SLOT_TINTS.knight
+
 	for i = 1, 4 do
 		local btn = skillButtons[i]
 		if not btn then
@@ -6115,8 +7026,29 @@ local function refreshSkillBarLabels()
 		elseif profile.subclassId and ClassData.AWAKENINGS[profile.subclassId] then
 			skillId = ClassData.AWAKENINGS[profile.subclassId].signatureSkill
 		end
+
 		local titleLbl = btn:FindFirstChild("SlotTitle") :: TextLabel?
+		local iconLbl = btn:FindFirstChild("SlotIcon") :: TextLabel?
 		local mpLbl = btn:FindFirstChild("MpTag") :: TextLabel?
+		local grad = btn:FindFirstChildOfClass("UIGradient")
+		local stroke = btn:FindFirstChildOfClass("UIStroke")
+
+		if i == 4 then
+			-- Awakening ultimate slot styling
+			local awkColor = if profile.subclassId and ClassData.AWAKENINGS[profile.subclassId]
+				then ClassData.AWAKENINGS[profile.subclassId].color
+				else Color3.fromRGB(190, 118, 255)
+			if stroke then
+				stroke.Color = awkColor
+				btn:SetAttribute("RestBorderColor", awkColor)
+			end
+			if grad then
+				grad.Color = ColorSequence.new(Color3.fromRGB(68, 36, 98), Color3.fromRGB(22, 12, 36))
+			end
+		elseif grad then
+			grad.Color = ColorSequence.new(tint.top, tint.bot)
+		end
+
 		if skillId and ClassData.SKILLS[skillId] then
 			local sk = ClassData.SKILLS[skillId]
 			if titleLbl then
@@ -6124,21 +7056,33 @@ local function refreshSkillBarLabels()
 			else
 				btn.Text = sk.name
 			end
+			if iconLbl then
+				iconLbl.Text = SKILL_EMBLEMS[skillId] or "⚔️"
+			end
 			if mpLbl then
-				mpLbl.Text = tostring(sk.mp) .. " MP"
+				mpLbl.Text = tostring(sk.mp)
+				mpLbl.Visible = true
 			end
 			local ov = btn:FindFirstChild("CooldownOverlay") :: Frame?
 			if ov then
 				skillCooldownOverlays[skillId] = ov
 			end
+			local tl = btn:FindFirstChild("CooldownTimer") :: TextLabel?
+			if tl then
+				skillCooldownTimers[skillId] = tl
+			end
 		else
 			if titleLbl then
-				titleLbl.Text = if i == 4 then "Lv.15\nAwaken" else "—"
+				titleLbl.Text = if i == 4 then "Lv.15" else "—"
 			else
-				btn.Text = "—"
+				btn.Text = if i == 4 then "Lv.15" else "—"
+			end
+			if iconLbl then
+				iconLbl.Text = if i == 4 then "🔒" else "—"
 			end
 			if mpLbl then
 				mpLbl.Text = ""
+				mpLbl.Visible = false
 			end
 		end
 	end
@@ -6149,52 +7093,57 @@ local function refreshHUD()
 		return
 	end
 	local cls = ClassData.CLASSES[profile.classId] or ClassData.CLASSES.knight
-	local subName = if profile.subclassId and ClassData.AWAKENINGS[profile.subclassId]
-		then " • " .. ClassData.AWAKENINGS[profile.subclassId].name
-		else ""
 	if classBadgeLbl then
-		classBadgeLbl.Text = string.format("Lv.%d  %s%s", profile.level, cls.name, subName)
+		local subTag = if profile.subclassId and ClassData.AWAKENINGS[profile.subclassId]
+			then " • " .. ClassData.AWAKENINGS[profile.subclassId].name
+			else ""
+		classBadgeLbl.Text = string.format("[Lv.%d] %s%s", profile.level, cls.name, subTag)
 	end
 
 	local expNeed = GameConfig.expToNext(profile.level)
 	local expRatio = math.clamp((profile.exp or 0) / math.max(1, expNeed), 0, 1)
 	if expFill then
-		TweenService:Create(expFill, TweenInfo.new(0.2), { Size = UDim2.fromScale(expRatio, 1) }):Play()
+		TweenService:Create(expFill, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = UDim2.fromScale(expRatio, 1),
+		}):Play()
 	end
 	if expTxt then
 		expTxt.Text = string.format("EXP %d / %d (%d%%)", profile.exp or 0, expNeed, math.round(expRatio * 100))
 	end
 
 	if goldPillLbl then
-		goldPillLbl.Text = string.format("● %d G", profile.gold or 0)
+		goldPillLbl.Text = string.format("🪙 %d", profile.gold or 0)
 	end
 	if shardPillLbl then
-		shardPillLbl.Text = string.format("◆ %d", profile.shards or 0)
+		shardPillLbl.Text = string.format("💎 %d", profile.shards or 0)
 	end
 	if cpPillLbl then
-		cpPillLbl.Text = string.format("⚡ CP %d", derived.cp or 0)
+		cpPillLbl.Text = string.format("⚡ %d", derived.cp or 0)
 	end
 
 	-- Quest tracker card
 	if profile.activeQuest then
 		local qDef = QuestDatabase.getMainQuestById(profile.activeQuest.id)
 		if qDef then
-			questTitleLbl.Text = qDef.title
+			questTitleLbl.Text = "📜 " .. qDef.title
 			local lines = {}
 			local doneSum, totalSum = 0, 0
 			for idx, g in ipairs(qDef.goals) do
 				local cur = math.min(g.count, (profile.activeQuest.counts and profile.activeQuest.counts[idx]) or 0)
 				doneSum += cur
 				totalSum += g.count
-				table.insert(lines, string.format("%s: %d/%d", g.target, cur, g.count))
+				local labelName = g.target:gsub("^%l", string.upper)
+				table.insert(lines, string.format("Defeat %s: %d / %d", labelName, cur, g.count))
 			end
 			questGoalLbl.Text = table.concat(lines, " • ")
 			if questProgFill then
-				questProgFill.Size = UDim2.fromScale(math.clamp(doneSum / math.max(1, totalSum), 0, 1), 1)
+				TweenService:Create(questProgFill, TweenInfo.new(0.2), {
+					Size = UDim2.fromScale(math.clamp(doneSum / math.max(1, totalSum), 0, 1), 1),
+				}):Play()
 			end
 		end
 	else
-		questTitleLbl.Text = "All Main Quests Done!"
+		questTitleLbl.Text = "📜 Quests Complete"
 		questGoalLbl.Text = "Hunt bosses & forge +10!"
 		if questProgFill then
 			questProgFill.Size = UDim2.fromScale(1, 1)
@@ -6203,9 +7152,9 @@ local function refreshHUD()
 
 	if potionBtnRef then
 		local cnt = profile.potions or 0
-		local titleLbl = potionBtnRef:FindFirstChild("SlotTitle") :: TextLabel?
-		if titleLbl then
-			titleLbl.Text = string.format("Ruby\nFlask\n(x%d)", cnt)
+		local stackLbl = potionBtnRef:FindFirstChild("StackBadge") :: TextLabel?
+		if stackLbl then
+			stackLbl.Text = string.format("x%d", cnt)
 		else
 			potionBtnRef.Text = string.format("POT\n(x%d)", cnt)
 		end
@@ -6214,15 +7163,21 @@ local function refreshHUD()
 	refreshSkillBarLabels()
 end
 
-local function makeRow(height: number, borderColor: Color3?): Frame
+local function makeRow(height: number, borderColor: Color3?, rarityId: string?): Frame
 	local f = Instance.new("Frame")
 	f.Size = UDim2.new(1, -12, 0, height)
-	f.BackgroundColor3 = Color3.fromRGB(22, 27, 42)
+	local gradSet = if rarityId then RARITY_CARD_GRADIENTS[rarityId] else nil
+	f.BackgroundColor3 = if gradSet then gradSet.top else Color3.fromRGB(22, 27, 42)
 	f.BorderSizePixel = 0
 	f.Parent = modalScroll
 	UIFactory.addCorner(f, 8)
-	UIFactory.addGradient(f, Color3.fromRGB(30, 37, 56), Color3.fromRGB(16, 20, 32), 90)
-	UIFactory.addStroke(f, borderColor or Color3.fromRGB(88, 96, 122), 1.4, 0.1)
+	UIFactory.addGradient(
+		f,
+		if gradSet then gradSet.top else Color3.fromRGB(30, 37, 56),
+		if gradSet then gradSet.bot else Color3.fromRGB(14, 18, 28),
+		90
+	)
+	UIFactory.addStroke(f, borderColor or Color3.fromRGB(88, 96, 122), 1.4, 0.08)
 	return f
 end
 
@@ -6231,12 +7186,14 @@ local function updateModalTabHighlight()
 		local st = btn:FindFirstChildOfClass("UIStroke")
 		if id == activeModal then
 			btn.TextColor3 = P.BrightGold
+			btn:SetAttribute("RestBorderColor", P.BrightGold)
 			if st then
 				st.Color = P.BrightGold
 				st.Thickness = 2
 			end
 		else
 			btn.TextColor3 = Color3.fromRGB(185, 192, 210)
+			btn:SetAttribute("RestBorderColor", Color3.fromRGB(96, 86, 62))
 			if st then
 				st.Color = Color3.fromRGB(96, 86, 62)
 				st.Thickness = 1.2
@@ -6260,35 +7217,39 @@ local function renderModalContent()
 			XAlign = Enum.TextXAlignment.Center,
 			Text = "Syncing player profile...",
 			Color = P.BrightGold,
+			TextSize = 14,
 		})
 		return
 	end
 
 	if activeModal == "class" then
-		modalTitleLbl.Text = "Captain Valeria — Class & Awakening"
+		modalTitleLbl.Text = "⚔️  Class & Awakening"
 		for _, cid in ipairs(ClassData.CLASS_ORDER) do
 			local cls = ClassData.CLASSES[cid]
 			local isActive = profile.classId == cid
-			local row = makeRow(68, if isActive then P.BrightGold else cls.color)
+			local row = makeRow(66, if isActive then P.BrightGold else cls.color)
 			UIFactory.label(row, {
-				Position = UDim2.new(0, 14, 0, 6),
-				Size = UDim2.new(0.66, 0, 0, 26),
+				Position = UDim2.new(0, 14, 0, 8),
+				Size = UDim2.new(0.66, 0, 0, 22),
 				Text = cls.name .. (if isActive then "  ★ ACTIVE" else ""),
 				Color = if isActive then P.BrightGold else P.Cream,
+				TextSize = 14,
 			})
 			UIFactory.label(row, {
-				Position = UDim2.new(0, 14, 0, 34),
-				Size = UDim2.new(0.68, 0, 0, 24),
+				Position = UDim2.new(0, 14, 0, 32),
+				Size = UDim2.new(0.68, 0, 0, 22),
 				Text = cls.role,
 				Color = Color3.fromRGB(185, 192, 208),
 				Font = Enum.Font.Gotham,
+				TextSize = 12,
 			})
 			local btn = UIFactory.button(row, {
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -12, 0.5, 0),
-				Size = UDim2.fromOffset(112, 36),
+				Size = UDim2.fromOffset(108, 34),
 				Text = if isActive then "Selected" else "Select",
-				Color = if isActive then Color3.fromRGB(58, 92, 56) else Color3.fromRGB(36, 46, 72),
+				TextSize = 12,
+				Color = if isActive then Color3.fromRGB(48, 86, 52) else Color3.fromRGB(36, 46, 72),
 			})
 			btn.Activated:Connect(function()
 				invokeAction("selectClass", cid)
@@ -6298,32 +7259,36 @@ local function renderModalContent()
 		local curCls = ClassData.CLASSES[profile.classId]
 		if curCls and curCls.awakenings then
 			UIFactory.label(modalScroll, {
-				Size = UDim2.new(1, -12, 0, 28),
+				Size = UDim2.new(1, -12, 0, 26),
 				Text = string.format("Lv.%d Awakening Subclasses (%s)", GameConfig.AWAKENING_LEVEL, if profile.level >= GameConfig.AWAKENING_LEVEL then "UNLOCKED" else "LOCKED"),
 				Color = P.BrightGold,
+				TextSize = 13,
 			})
 			for _, subId in ipairs(curCls.awakenings) do
 				local awk = ClassData.AWAKENINGS[subId]
 				if awk then
-					local row = makeRow(74, awk.color)
+					local row = makeRow(72, awk.color)
 					UIFactory.label(row, {
-						Position = UDim2.new(0, 14, 0, 6),
-						Size = UDim2.new(0.68, 0, 0, 26),
+						Position = UDim2.new(0, 14, 0, 8),
+						Size = UDim2.new(0.68, 0, 0, 22),
 						Text = awk.name .. (if profile.subclassId == subId then "  ★ ACTIVE" else ""),
 						Color = awk.color,
+						TextSize = 14,
 					})
 					UIFactory.label(row, {
-						Position = UDim2.new(0, 14, 0, 34),
+						Position = UDim2.new(0, 14, 0, 32),
 						Size = UDim2.new(0.7, 0, 0, 32),
 						Text = awk.passive,
 						Color = P.Cream,
 						Font = Enum.Font.Gotham,
+						TextSize = 12,
 						Wrapped = true,
 					})
 					local btn = UIFactory.button(row, {
 						AnchorPoint = Vector2.new(1, 0.5),
 						Position = UDim2.new(1, -12, 0.5, 0),
-						Size = UDim2.fromOffset(112, 36),
+						Size = UDim2.fromOffset(108, 34),
+						TextSize = 12,
 						Text = if profile.level < GameConfig.AWAKENING_LEVEL then "Lv.15" elseif profile.subclassId == subId then "Active" else "Awaken",
 					})
 					btn.Activated:Connect(function()
@@ -6334,29 +7299,33 @@ local function renderModalContent()
 		end
 
 	elseif activeModal == "stats" then
-		modalTitleLbl.Text = string.format("Stats & Skills  (SP: %d  |  SKP: %d)", profile.statPoints or 0, profile.skillPoints or 0)
+		modalTitleLbl.Text = string.format("📊  Stats & Skills  (SP: %d  |  SKP: %d)", profile.statPoints or 0, profile.skillPoints or 0)
 		for _, statKey in ipairs(GameConfig.STAT_ORDER) do
 			local info = GameConfig.STAT_INFO[statKey]
-			local row = makeRow(54, P.SunGold)
+			local row = makeRow(52, ANTIQUE_GOLD)
 			local totalVal = derived.stats and derived.stats[statKey] or 0
 			UIFactory.label(row, {
 				Position = UDim2.new(0, 14, 0, 6),
-				Size = UDim2.new(0.7, 0, 0, 22),
+				Size = UDim2.new(0.7, 0, 0, 20),
 				Text = string.format("%s: %d", info.label, totalVal),
 				Color = P.BrightGold,
+				TextSize = 14,
 			})
 			UIFactory.label(row, {
-				Position = UDim2.new(0, 14, 0, 28),
-				Size = UDim2.new(0.72, 0, 0, 20),
+				Position = UDim2.new(0, 14, 0, 26),
+				Size = UDim2.new(0.72, 0, 0, 18),
 				Text = info.desc,
 				Color = Color3.fromRGB(185, 192, 208),
 				Font = Enum.Font.Gotham,
+				TextSize = 11,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 			})
 			local plusBtn = UIFactory.button(row, {
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -12, 0.5, 0),
-				Size = UDim2.fromOffset(74, 34),
+				Size = UDim2.fromOffset(72, 32),
 				Text = "+1",
+				TextSize = 13,
 				Color = Color3.fromRGB(142, 102, 34),
 			})
 			plusBtn.Activated:Connect(function()
@@ -6373,21 +7342,25 @@ local function renderModalContent()
 					local row = makeRow(58)
 					UIFactory.label(row, {
 						Position = UDim2.new(0, 14, 0, 6),
-						Size = UDim2.new(0.68, 0, 0, 24),
-						Text = string.format("%s  (Lv.%d/%d)", sk.name, curLv, GameConfig.MAX_SKILL_RANK),
+						Size = UDim2.new(0.68, 0, 0, 22),
+						Text = string.format("%s %s  (Lv.%d/%d)", SKILL_EMBLEMS[skId] or "⚔️", sk.name, curLv, GameConfig.MAX_SKILL_RANK),
 						Color = P.Cream,
+						TextSize = 13,
 					})
 					UIFactory.label(row, {
-						Position = UDim2.new(0, 14, 0, 30),
-						Size = UDim2.new(0.7, 0, 0, 22),
+						Position = UDim2.new(0, 14, 0, 29),
+						Size = UDim2.new(0.72, 0, 0, 20),
 						Text = string.format("MP %d • CD %.1fs • %s", sk.mp, sk.cd, sk.desc),
 						Color = Color3.fromRGB(180, 186, 198),
 						Font = Enum.Font.Gotham,
+						TextSize = 11,
+						TextTruncate = Enum.TextTruncate.AtEnd,
 					})
 					local upBtn = UIFactory.button(row, {
 						AnchorPoint = Vector2.new(1, 0.5),
 						Position = UDim2.new(1, -12, 0.5, 0),
-						Size = UDim2.fromOffset(96, 34),
+						Size = UDim2.fromOffset(92, 32),
+						TextSize = 12,
 						Text = if curLv >= GameConfig.MAX_SKILL_RANK then "MAX" else "Upgrade",
 					})
 					upBtn.Activated:Connect(function()
@@ -6398,13 +7371,14 @@ local function renderModalContent()
 		end
 
 	elseif activeModal == "bag" then
-		modalTitleLbl.Text = string.format("Inventory & Equipment  (%d/%d)", #(profile.inventory or {}), GameConfig.INV_MAX)
+		modalTitleLbl.Text = string.format("🎒  Inventory & Gear  (%d/%d)", #(profile.inventory or {}), GameConfig.INV_MAX)
 		local sellRow = makeRow(46)
 		local sellBtn = UIFactory.button(sellRow, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(0.94, 0, 0, 32),
+			Size = UDim2.new(0.95, 0, 0, 32),
 			Text = "Sell All Common Gear",
+			TextSize = 12,
 			Color = Color3.fromRGB(108, 46, 34),
 		})
 		sellBtn.Activated:Connect(function()
@@ -6414,7 +7388,7 @@ local function renderModalContent()
 		for _, slot in ipairs({ "weapon", "armor", "ring" }) do
 			local eq = profile.equipment and profile.equipment[slot]
 			local rar = if eq then (GameConfig.RARITIES[eq.rarity] or GameConfig.RARITIES.common) else nil
-			local row = makeRow(56, if rar then rar.color else nil)
+			local row = makeRow(54, if rar then rar.color else nil, if eq then eq.rarity else "common")
 			local traitTxt = if eq and eq.trait and ItemDatabase.ENCHANT_TRAITS[eq.trait]
 				then " • " .. ItemDatabase.ENCHANT_TRAITS[eq.trait].name
 				else ""
@@ -6426,23 +7400,28 @@ local function renderModalContent()
 				Size = UDim2.new(1, -28, 1, -8),
 				Text = label,
 				Color = if rar then rar.color else Color3.fromRGB(140, 146, 160),
+				TextSize = 13,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 			})
 		end
 
 		for _, it in ipairs(profile.inventory or {}) do
 			local rar = GameConfig.RARITIES[it.rarity] or GameConfig.RARITIES.common
-			local row = makeRow(56, rar.color)
+			local row = makeRow(54, rar.color, it.rarity)
 			UIFactory.label(row, {
 				Position = UDim2.new(0, 14, 0, 4),
-				Size = UDim2.new(0.68, 0, 1, -8),
+				Size = UDim2.new(0.7, 0, 1, -8),
 				Text = string.format("%s [%s] (%s)", it.name, string.upper(it.rarity), string.upper(it.slot)),
 				Color = rar.color,
+				TextSize = 13,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 			})
 			local eqBtn = UIFactory.button(row, {
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -12, 0.5, 0),
-				Size = UDim2.fromOffset(96, 34),
+				Size = UDim2.fromOffset(92, 32),
 				Text = "Equip",
+				TextSize = 12,
 			})
 			eqBtn.Activated:Connect(function()
 				invokeAction("equipItem", it.uid)
@@ -6450,45 +7429,49 @@ local function renderModalContent()
 		end
 
 	elseif activeModal == "forge" then
-		modalTitleLbl.Text = "Blacksmith Gorin — Forge & Enchant"
+		modalTitleLbl.Text = "🔨  Blacksmith Gorin — Forge & Enchant"
 		local wep = profile.equipment and profile.equipment.weapon
 		if wep then
 			local cur = wep.forge or 0
 			local cost = GameConfig.forgeCost(cur)
 			local rar = GameConfig.RARITIES[wep.rarity] or GameConfig.RARITIES.common
 
-			-- Centerpiece Anvil Forge Card
-			local anvilCard = makeRow(124, rar.color)
+			local anvilCard = makeRow(120, rar.color, wep.rarity)
 			UIFactory.label(anvilCard, {
-				Position = UDim2.new(0, 14, 0, 8),
-				Size = UDim2.new(1, -28, 0, 26),
+				Position = UDim2.new(0, 14, 0, 10),
+				Size = UDim2.new(1, -28, 0, 22),
 				XAlign = Enum.TextXAlignment.Center,
 				Text = "⚒ MASTERWORK ANVIL ⚒",
 				Color = P.BrightGold,
+				TextSize = 14,
 			})
 			UIFactory.label(anvilCard, {
-				Position = UDim2.new(0, 14, 0, 38),
-				Size = UDim2.new(1, -28, 0, 30),
+				Position = UDim2.new(0, 14, 0, 40),
+				Size = UDim2.new(1, -28, 0, 28),
 				XAlign = Enum.TextXAlignment.Center,
 				Text = string.format("%s   +%d  →  +%d", wep.name, cur, math.min(GameConfig.FORGE_MAX, cur + 1)),
 				Color = rar.color,
+				TextSize = 16,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 			})
 			UIFactory.label(anvilCard, {
-				Position = UDim2.new(0, 14, 0, 74),
-				Size = UDim2.new(1, -28, 0, 34),
+				Position = UDim2.new(0, 14, 0, 76),
+				Size = UDim2.new(1, -28, 0, 26),
 				XAlign = Enum.TextXAlignment.Center,
 				Text = if cur >= GameConfig.FORGE_MAX
 					then "MAX FORGE REACHED (+10)!"
-					else string.format("Success Rate: %d%%   |   Cost: %d Gold  •  %d Aether Shards", math.round(cost.rate * 100), cost.gold, cost.shards),
+					else string.format("Success Rate: %d%%   |   🪙 %d Gold  •  💎 %d Shards", math.round(cost.rate * 100), cost.gold, cost.shards),
 				Color = P.Cream,
 				Font = Enum.Font.Gotham,
+				TextSize = 12,
 			})
 
 			local forgeBtn = UIFactory.button(makeRow(56, Color3.fromRGB(255, 174, 72)), {
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.new(0.92, 0, 0, 40),
+				Size = UDim2.new(0.94, 0, 0, 40),
 				Text = if cur >= GameConfig.FORGE_MAX then "MAXED" else "FORGE WEAPON (+1)",
+				TextSize = 14,
 				Color = Color3.fromRGB(168, 92, 26),
 			})
 			forgeBtn.Activated:Connect(function()
@@ -6499,25 +7482,28 @@ local function renderModalContent()
 			end)
 
 			local tDef = wep.trait and ItemDatabase.ENCHANT_TRAITS[wep.trait]
-			local traitRow = makeRow(74, Color3.fromRGB(185, 103, 255))
+			local traitRow = makeRow(72, Color3.fromRGB(185, 103, 255), if tDef then tDef.rarity else "epic")
 			UIFactory.label(traitRow, {
-				Position = UDim2.new(0, 14, 0, 8),
-				Size = UDim2.new(0.65, 0, 0, 26),
+				Position = UDim2.new(0, 14, 0, 10),
+				Size = UDim2.new(0.65, 0, 0, 22),
 				Text = "Enchant Trait: " .. (if tDef then tDef.name else "None"),
 				Color = Color3.fromRGB(215, 165, 255),
+				TextSize = 14,
 			})
 			UIFactory.label(traitRow, {
-				Position = UDim2.new(0, 14, 0, 38),
-				Size = UDim2.new(0.65, 0, 0, 26),
+				Position = UDim2.new(0, 14, 0, 36),
+				Size = UDim2.new(0.65, 0, 0, 24),
 				Text = if tDef then tDef.desc else string.format("Cost: %d Gold, %d Shards", GameConfig.TRAIT_REROLL_COST.gold, GameConfig.TRAIT_REROLL_COST.shards),
 				Color = P.Cream,
 				Font = Enum.Font.Gotham,
+				TextSize = 12,
 			})
 			local rerollBtn = UIFactory.button(traitRow, {
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -12, 0.5, 0),
-				Size = UDim2.fromOffset(124, 38),
+				Size = UDim2.fromOffset(120, 36),
 				Text = "Reroll Trait",
+				TextSize = 12,
 				Color = Color3.fromRGB(88, 48, 138),
 			})
 			rerollBtn.Activated:Connect(function()
@@ -6526,29 +7512,32 @@ local function renderModalContent()
 		end
 
 	elseif activeModal == "pets" then
-		modalTitleLbl.Text = "Aether Spirit Pets"
+		modalTitleLbl.Text = "🐾  Aether Spirit Pets"
 		for _, petId in ipairs(ItemDatabase.PET_ORDER) do
 			local pet = ItemDatabase.PETS[petId]
 			local unlocked = table.find(profile.unlockedPets or {}, petId) ~= nil
 			local equipped = profile.equippedPet == petId
-			local row = makeRow(62, pet.color)
+			local row = makeRow(60, pet.color, pet.rarity)
 			UIFactory.label(row, {
-				Position = UDim2.new(0, 14, 0, 6),
-				Size = UDim2.new(0.68, 0, 0, 24),
+				Position = UDim2.new(0, 14, 0, 8),
+				Size = UDim2.new(0.68, 0, 0, 22),
 				Text = pet.name .. (if equipped then "  ★ EQUIPPED" else ""),
 				Color = pet.color,
+				TextSize = 14,
 			})
 			UIFactory.label(row, {
 				Position = UDim2.new(0, 14, 0, 32),
-				Size = UDim2.new(0.68, 0, 0, 22),
+				Size = UDim2.new(0.68, 0, 0, 20),
 				Text = pet.desc,
 				Color = P.Cream,
 				Font = Enum.Font.Gotham,
+				TextSize = 12,
 			})
 			local btn = UIFactory.button(row, {
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -12, 0.5, 0),
-				Size = UDim2.fromOffset(104, 34),
+				Size = UDim2.fromOffset(100, 34),
+				TextSize = 12,
 				Text = if not unlocked then "Locked" elseif equipped then "Unequip" else "Equip",
 			})
 			btn.Activated:Connect(function()
@@ -6559,28 +7548,31 @@ local function renderModalContent()
 		end
 
 	elseif activeModal == "warp" then
-		modalTitleLbl.Text = "Zone Warp Portals"
+		modalTitleLbl.Text = "🌀  Zone Warp Portals"
 		for _, zid in ipairs({ "town", "meadow", "ruins", "spire" }) do
 			local z = GameConfig.ZONES[zid]
 			local unlocked = zid == "town" or table.find(profile.unlockedZones or {}, zid) ~= nil
-			local row = makeRow(60, if unlocked then P.SunGold else Color3.fromRGB(90, 96, 112))
+			local row = makeRow(58, if unlocked then ANTIQUE_GOLD else Color3.fromRGB(90, 96, 112))
 			UIFactory.label(row, {
 				Position = UDim2.new(0, 14, 0, 8),
-				Size = UDim2.new(0.65, 0, 0, 24),
+				Size = UDim2.new(0.65, 0, 0, 22),
 				Text = z.name .. (if unlocked then "" else "  [LOCKED]"),
 				Color = if unlocked then P.BrightGold else Color3.fromRGB(140, 146, 162),
+				TextSize = 14,
 			})
 			UIFactory.label(row, {
-				Position = UDim2.new(0, 14, 0, 32),
-				Size = UDim2.new(0.65, 0, 0, 22),
+				Position = UDim2.new(0, 14, 0, 31),
+				Size = UDim2.new(0.65, 0, 0, 20),
 				Text = if z.safe then "Safe Town Hub" else string.format("Recommended Lv.%d", z.rec),
 				Color = P.Cream,
 				Font = Enum.Font.Gotham,
+				TextSize = 12,
 			})
 			local btn = UIFactory.button(row, {
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -12, 0.5, 0),
-				Size = UDim2.fromOffset(104, 36),
+				Size = UDim2.fromOffset(100, 34),
+				TextSize = 12,
 				Text = if unlocked then "Warp" else "Locked",
 			})
 			btn.Activated:Connect(function()
@@ -6595,16 +7587,17 @@ local function renderModalContent()
 		end
 
 	elseif activeModal == "quest" then
-		modalTitleLbl.Text = "Quests & Zone Bounties"
+		modalTitleLbl.Text = "📜  Quests & Zone Bounties"
 		if profile.activeQuest then
 			local qDef = QuestDatabase.getMainQuestById(profile.activeQuest.id)
 			if qDef then
-				local row = makeRow(104, P.SunGold)
+				local row = makeRow(104, ANTIQUE_GOLD)
 				UIFactory.label(row, {
 					Position = UDim2.new(0, 14, 0, 8),
-					Size = UDim2.new(0.66, 0, 0, 26),
+					Size = UDim2.new(0.68, 0, 0, 22),
 					Text = "[MAIN] " .. qDef.title,
 					Color = P.BrightGold,
+					TextSize = 14,
 				})
 				local goalLines = { qDef.desc }
 				local allDone = true
@@ -6616,19 +7609,21 @@ local function renderModalContent()
 					table.insert(goalLines, string.format("• %s: %d / %d", g.target, cur, g.count))
 				end
 				UIFactory.label(row, {
-					Position = UDim2.new(0, 14, 0, 34),
-					Size = UDim2.new(0.66, 0, 0, 62),
+					Position = UDim2.new(0, 14, 0, 32),
+					Size = UDim2.new(0.68, 0, 0, 64),
 					Text = table.concat(goalLines, "\n"),
 					Color = P.Cream,
 					Font = Enum.Font.Gotham,
+					TextSize = 12,
 					Wrapped = true,
 				})
 				local btn = UIFactory.button(row, {
 					AnchorPoint = Vector2.new(1, 0.5),
 					Position = UDim2.new(1, -12, 0.5, 0),
-					Size = UDim2.fromOffset(112, 38),
+					Size = UDim2.fromOffset(108, 36),
+					TextSize = 12,
 					Text = if allDone then "Turn In!" else "In Progress",
-					Color = if allDone then Color3.fromRGB(64, 148, 92) else Color3.fromRGB(36, 42, 62),
+					Color = if allDone then Color3.fromRGB(54, 140, 84) else Color3.fromRGB(36, 42, 62),
 				})
 				btn.Activated:Connect(function()
 					invokeAction("turnInQuest")
@@ -6637,28 +7632,37 @@ local function renderModalContent()
 		end
 
 		local bountyDef = QuestDatabase.getZoneBounty(profile.zone or "meadow", profile.level or 1)
-		local bRow = makeRow(74, Color3.fromRGB(76, 209, 124))
+		local bRow = makeRow(72, Color3.fromRGB(76, 209, 124), "uncommon")
 		UIFactory.label(bRow, {
 			Position = UDim2.new(0, 14, 0, 8),
-			Size = UDim2.new(1, -28, 0, 24),
+			Size = UDim2.new(1, -28, 0, 22),
 			Text = "[BOUNTY] " .. bountyDef.title,
 			Color = Color3.fromRGB(76, 209, 124),
+			TextSize = 13,
 		})
 		UIFactory.label(bRow, {
-			Position = UDim2.new(0, 14, 0, 34),
+			Position = UDim2.new(0, 14, 0, 32),
 			Size = UDim2.new(1, -28, 0, 32),
 			Text = string.format("%s  •  Reward: %d EXP, %d Gold, %d Shards", bountyDef.desc, bountyDef.reward.exp, bountyDef.reward.gold, bountyDef.reward.shards),
 			Color = P.Cream,
 			Font = Enum.Font.Gotham,
+			TextSize = 12,
 			Wrapped = true,
 		})
 	end
 end
 
 function UIController.openModal(name: string)
+	local wasHidden = not modalOverlay.Visible
 	activeModal = name
 	modalBackdrop.Visible = true
 	modalOverlay.Visible = true
+	if wasHidden and modalScale then
+		modalScale.Scale = 0.92
+		TweenService:Create(modalScale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1.0,
+		}):Play()
+	end
 	renderModalContent()
 end
 
@@ -6701,66 +7705,151 @@ function UIController.setProfile(newProfile: any, newDerived: any)
 	end
 end
 
-local function makeActionSlot(parent: Instance, keyText: string, defaultTitle: string, isFlask: boolean?): TextButton
+local function makeActionSlot(
+	parent: Instance,
+	keyText: string,
+	defaultIcon: string,
+	defaultTitle: string,
+	kind: string
+): TextButton
+	local isFlask = kind == "flask"
+	local isDash = kind == "dash"
+	local isUlt = kind == "ult"
+
+	local baseColor = if isFlask
+		then Color3.fromRGB(78, 22, 32)
+		elseif isUlt then Color3.fromRGB(54, 28, 82)
+		elseif isDash then Color3.fromRGB(26, 46, 58)
+		else Color3.fromRGB(26, 32, 50)
+
+	local borderCol = if isFlask
+		then Color3.fromRGB(224, 86, 92)
+		elseif isUlt then Color3.fromRGB(190, 118, 255)
+		else ANTIQUE_GOLD
+
 	local b = UIFactory.button(parent, {
 		Size = UDim2.fromOffset(62, 62),
 		Text = "",
-		Color = if isFlask then Color3.fromRGB(88, 28, 36) else Color3.fromRGB(26, 32, 50),
-		BorderColor = if isFlask then Color3.fromRGB(235, 92, 92) else P.SunGold,
-		BorderThickness = 1.6,
+		Color = baseColor,
+		BorderColor = borderCol,
+		BorderThickness = if isUlt then 2.0 else 1.6,
+		Radius = 8,
 	})
+	b:SetAttribute("RestBorderColor", borderCol)
 
-	-- Keybind pill badge (20x16px) at top-left
+	-- Top-left sleek keybind badge (20x16px)
 	local pill = Instance.new("Frame")
+	pill.Name = "KeyBadge"
 	pill.Size = UDim2.fromOffset(20, 16)
 	pill.Position = UDim2.fromOffset(3, 3)
-	pill.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	pill.BackgroundColor3 = Color3.fromRGB(12, 14, 22)
 	pill.BorderSizePixel = 0
 	pill.ZIndex = 4
 	pill.Parent = b
 	UIFactory.addCorner(pill, 4)
-	UIFactory.addStroke(pill, P.SunGold, 1, 0.2)
+	UIFactory.addStroke(pill, ANTIQUE_GOLD, 1, 0.15)
 	UIFactory.label(pill, {
 		Size = UDim2.fromScale(1, 1),
 		XAlign = Enum.TextXAlignment.Center,
 		Text = keyText,
 		Color = P.BrightGold,
-	}).ZIndex = 5
+		TextSize = 10,
+		TextScaled = false,
+		ZIndex = 5,
+	})
 
-	local title = UIFactory.label(b, {
+	-- Top-right MP cost pill (hidden unless skill has MP cost)
+	local mp = UIFactory.label(b, {
+		Name = "MpTag",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -3, 0, 3),
+		Size = UDim2.fromOffset(24, 14),
+		XAlign = Enum.TextXAlignment.Right,
+		Text = "",
+		Color = Color3.fromRGB(115, 198, 255),
+		TextSize = 9,
+		TextScaled = false,
+		Stroke = true,
+		ZIndex = 4,
+	})
+	mp.Visible = false
+
+	-- Center stylized emblem icon
+	UIFactory.label(b, {
+		Name = "SlotIcon",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.44, 0),
+		Size = UDim2.fromOffset(36, 26),
+		XAlign = Enum.TextXAlignment.Center,
+		Text = defaultIcon,
+		TextSize = 20,
+		TextScaled = false,
+		ZIndex = 3,
+	})
+
+	-- Compact non-stretched skill name at bottom
+	UIFactory.label(b, {
 		Name = "SlotTitle",
-		Position = UDim2.new(0, 3, 0, 18),
-		Size = UDim2.new(1, -6, 0, 28),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -3),
+		Size = UDim2.new(1, -4, 0, 14),
 		XAlign = Enum.TextXAlignment.Center,
 		Text = defaultTitle,
 		Color = P.Cream,
-		Wrapped = true,
+		TextSize = 10,
+		TextScaled = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Stroke = true,
+		ZIndex = 3,
 	})
-	title.ZIndex = 3
 
-	local mp = UIFactory.label(b, {
-		Name = "MpTag",
-		Position = UDim2.new(0, 2, 1, -14),
-		Size = UDim2.new(1, -4, 0, 12),
-		XAlign = Enum.TextXAlignment.Center,
-		Text = "",
-		Color = Color3.fromRGB(120, 192, 255),
-		Font = Enum.Font.Gotham,
-	})
-	mp.ZIndex = 3
+	-- Flask stack badge at bottom-right
+	if isFlask then
+		local stack = UIFactory.label(b, {
+			Name = "StackBadge",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -3, 1, -15),
+			Size = UDim2.fromOffset(26, 14),
+			XAlign = Enum.TextXAlignment.Right,
+			Text = "x3",
+			Color = Color3.fromRGB(255, 224, 138),
+			TextSize = 10,
+			TextScaled = false,
+			Stroke = true,
+			ZIndex = 5,
+		})
+		stack.Font = Enum.Font.GothamBold
+	end
 
+	-- Dark vertical CooldownOverlay + live countdown timer
 	local ov = Instance.new("Frame")
 	ov.Name = "CooldownOverlay"
 	ov.AnchorPoint = Vector2.new(0, 1)
 	ov.Position = UDim2.fromScale(0, 1)
 	ov.Size = UDim2.fromScale(1, 0)
 	ov.BackgroundColor3 = Color3.new(0, 0, 0)
-	ov.BackgroundTransparency = 0.45
+	ov.BackgroundTransparency = 0.42
 	ov.BorderSizePixel = 0
 	ov.Visible = false
 	ov.ZIndex = 6
 	ov.Parent = b
 	UIFactory.addCorner(ov, 8)
+
+	local cdTimer = UIFactory.label(b, {
+		Name = "CooldownTimer",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -4, 0, 22),
+		XAlign = Enum.TextXAlignment.Center,
+		Text = "",
+		Color = Color3.fromRGB(255, 238, 190),
+		TextSize = 13,
+		TextScaled = false,
+		Stroke = true,
+		ZIndex = 7,
+	})
+	cdTimer.Visible = false
+
 	return b
 end
 
@@ -6785,97 +7874,162 @@ function UIController.init(remotes: Folder, combatController: any)
 	uiScale.Scale = if UserInputService.TouchEnabled then 0.88 else 1.0
 	uiScale.Parent = screenGui
 
-	-- 1. Top-Center Tapered Zone Banner & Wide Boss Health Bar (480x68px)
+	-- 1. Top-Center Zone Pill (220x30px at Y = 10) & Boss Health/Stagger Bar (480x68px)
 	local zonePanel = UIFactory.panel(screenGui, {
 		Name = "ZonePanel",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 12),
-		Size = UDim2.fromOffset(290, 34),
-		Radius = 16,
+		Position = UDim2.new(0.5, 0, 0, 10),
+		Size = UDim2.fromOffset(220, 30),
+		Transparency = 0.2,
+		Radius = 15,
 	})
 	zoneLbl = UIFactory.label(zonePanel, {
 		Size = UDim2.fromScale(1, 1),
 		XAlign = Enum.TextXAlignment.Center,
-		Text = "SUNHAVEN PLAZA",
+		Text = "❖ Sunhaven Plaza ❖",
 		Color = P.BrightGold,
+		Font = Enum.Font.Fantasy,
+		TextSize = 14,
+		TextScaled = false,
 		Stroke = true,
 	})
 
 	bossFrame = UIFactory.panel(screenGui, {
 		Name = "BossHUD",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 52),
+		Position = UDim2.new(0.5, 0, 0, 48),
 		Size = UDim2.fromOffset(480, 68),
 		Visible = false,
 		BorderThickness = 2,
 	})
 	bossNameLbl = UIFactory.label(bossFrame, {
 		Position = UDim2.new(0, 14, 0, 5),
-		Size = UDim2.new(1, -28, 0, 22),
+		Size = UDim2.new(1, -28, 0, 20),
 		XAlign = Enum.TextXAlignment.Center,
 		Text = "Boss",
 		Color = P.BrightGold,
+		TextSize = 14,
+		TextScaled = false,
 		Stroke = true,
 	})
-	local _, bhf = UIFactory.bar(bossFrame, "BossHp", UDim2.new(0, 14, 0, 29), UDim2.new(1, -28, 0, 18), Color3.fromRGB(225, 42, 56), Color3.fromRGB(108, 14, 24))
+	local _, bhf = UIFactory.bar(bossFrame, "BossHp", UDim2.new(0, 14, 0, 28), UDim2.new(1, -28, 0, 18), Color3.fromRGB(225, 42, 56), Color3.fromRGB(108, 14, 24), 11)
 	bossHpFill = bhf
-	local _, bsf = UIFactory.bar(bossFrame, "BossStagger", UDim2.new(0, 14, 0, 51), UDim2.new(1, -28, 0, 10), Color3.fromRGB(255, 220, 72), Color3.fromRGB(196, 134, 18))
+	local _, bsf = UIFactory.bar(bossFrame, "BossStagger", UDim2.new(0, 14, 0, 50), UDim2.new(1, -28, 0, 10), Color3.fromRGB(255, 220, 72), Color3.fromRGB(196, 134, 18), 9)
 	bossStaggerFill = bsf
 
-	-- 2. Top-Right Menu Pills & Quest Tracker Card
+	-- 2. Top-Right Compact 38x38 RPG Icon Toolbar with Corner Keybinds & Hover Tooltips
 	local nav = Instance.new("Frame")
 	nav.Name = "NavBar"
 	nav.AnchorPoint = Vector2.new(1, 0)
 	nav.Position = UDim2.new(1, -14, 0, 12)
-	nav.Size = UDim2.fromOffset(468, 34)
+	nav.Size = UDim2.fromOffset(308, 40)
 	nav.BackgroundTransparency = 1
 	nav.Parent = screenGui
 
 	local navLayout = Instance.new("UIListLayout", nav)
 	navLayout.FillDirection = Enum.FillDirection.Horizontal
 	navLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	navLayout.Padding = UDim.new(0, 5)
+	navLayout.Padding = UDim.new(0, 6)
+
+	local tooltipFrame = UIFactory.panel(screenGui, {
+		Name = "ToolbarTooltip",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 56),
+		Size = UDim2.fromOffset(118, 24),
+		Visible = false,
+		Radius = 6,
+		BorderThickness = 1.2,
+		ZIndex = 20,
+	})
+	local tooltipLbl = UIFactory.label(tooltipFrame, {
+		Size = UDim2.fromScale(1, 1),
+		XAlign = Enum.TextXAlignment.Center,
+		Text = "",
+		Color = P.BrightGold,
+		TextSize = 11,
+		TextScaled = false,
+		ZIndex = 21,
+	})
 
 	local navDefs = {
-		{ id = "class", lbl = "Class", w = 62 },
-		{ id = "stats", lbl = "Stats [C]", w = 70 },
-		{ id = "bag", lbl = "Bag [I]", w = 58 },
-		{ id = "forge", lbl = "Forge [K]", w = 68 },
-		{ id = "quest", lbl = "Quest [J]", w = 68 },
-		{ id = "pets", lbl = "Pets [P]", w = 60 },
-		{ id = "warp", lbl = "Warp [M]", w = 66 },
+		{ id = "class", icon = "⚔️", key = "", tip = "Class" },
+		{ id = "stats", icon = "📊", key = "C", tip = "Stats [C]" },
+		{ id = "bag", icon = "🎒", key = "I", tip = "Bag [I]" },
+		{ id = "forge", icon = "🔨", key = "K", tip = "Forge [K]" },
+		{ id = "quest", icon = "📜", key = "J", tip = "Quests [J]" },
+		{ id = "pets", icon = "🐾", key = "P", tip = "Pets [P]" },
+		{ id = "warp", icon = "🌀", key = "M", tip = "Warp [M]" },
 	}
 	for _, nd in ipairs(navDefs) do
 		local b = UIFactory.button(nav, {
-			Size = UDim2.fromOffset(nd.w, 32),
-			Text = nd.lbl,
-			Radius = 6,
+			Size = UDim2.fromOffset(38, 38),
+			Text = nd.icon,
+			TextSize = 18,
+			TextScaled = false,
+			Radius = 8,
 		})
+		if nd.key ~= "" then
+			local keyTag = Instance.new("Frame")
+			keyTag.AnchorPoint = Vector2.new(1, 1)
+			keyTag.Position = UDim2.new(1, 2, 1, 2)
+			keyTag.Size = UDim2.fromOffset(14, 14)
+			keyTag.BackgroundColor3 = Color3.fromRGB(12, 14, 22)
+			keyTag.BorderSizePixel = 0
+			keyTag.ZIndex = 4
+			keyTag.Parent = b
+			UIFactory.addCorner(keyTag, 4)
+			UIFactory.addStroke(keyTag, ANTIQUE_GOLD, 1, 0.2)
+			UIFactory.label(keyTag, {
+				Size = UDim2.fromScale(1, 1),
+				XAlign = Enum.TextXAlignment.Center,
+				Text = nd.key,
+				Color = P.BrightGold,
+				TextSize = 9,
+				TextScaled = false,
+				ZIndex = 5,
+			})
+		end
+		b.MouseEnter:Connect(function()
+			tooltipLbl.Text = nd.tip
+			tooltipFrame.Visible = true
+		end)
+		b.MouseLeave:Connect(function()
+			tooltipFrame.Visible = false
+		end)
 		b.Activated:Connect(function()
 			UIController.toggleModal(nd.id)
 		end)
 	end
 
+	-- Compact Quest Tracker (230x68px below toolbar)
 	local questCard = UIFactory.panel(screenGui, {
 		Name = "QuestTracker",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14, 0, 54),
-		Size = UDim2.fromOffset(270, 74),
+		Position = UDim2.new(1, -14, 0, 60),
+		Size = UDim2.fromOffset(230, 68),
+		Transparency = 0.22,
+		Radius = 8,
 	})
 	questTitleLbl = UIFactory.label(questCard, {
-		Position = UDim2.new(0, 12, 0, 6),
-		Size = UDim2.new(1, -24, 0, 22),
-		Text = "Slime Invasion",
+		Position = UDim2.new(0, 10, 0, 7),
+		Size = UDim2.new(1, -20, 0, 18),
+		Text = "📜 Slime Invasion",
 		Color = P.BrightGold,
+		TextSize = 13,
+		TextScaled = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
 	questGoalLbl = UIFactory.label(questCard, {
-		Position = UDim2.new(0, 12, 0, 29),
-		Size = UDim2.new(1, -24, 0, 22),
-		Text = "slime: 0/8",
+		Position = UDim2.new(0, 10, 0, 28),
+		Size = UDim2.new(1, -20, 0, 18),
+		Text = "Defeat Slimes: 0 / 8",
 		Color = P.Cream,
 		Font = Enum.Font.Gotham,
+		TextSize = 12,
+		TextScaled = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
-	local _, qpf = UIFactory.bar(questCard, "QuestProgress", UDim2.new(0, 12, 0, 54), UDim2.new(1, -24, 0, 10), Color3.fromRGB(242, 207, 116), Color3.fromRGB(168, 118, 32))
+	local _, qpf = UIFactory.bar(questCard, "QuestProgress", UDim2.new(0, 10, 1, -14), UDim2.new(1, -20, 0, 6), Color3.fromRGB(76, 209, 124), Color3.fromRGB(214, 168, 76), 8)
 	questProgFill = qpf
 	questProgFill.Size = UDim2.fromScale(0, 1)
 
@@ -6905,6 +8059,7 @@ function UIController.init(remotes: Folder, combatController: any)
 			Size = UDim2.fromOffset(88, 88),
 			Radius = 44,
 			Text = "ATK",
+			TextSize = 18,
 			Color = Color3.fromRGB(168, 112, 30),
 		})
 		atkBtn.Activated:Connect(function()
@@ -6922,6 +8077,7 @@ function UIController.init(remotes: Folder, combatController: any)
 				Size = UDim2.fromOffset(58, 58),
 				Radius = 29,
 				Text = "S" .. i,
+				TextSize = 14,
 			})
 			sb.Activated:Connect(function()
 				combatRef.castSkillSlot(i)
@@ -6935,6 +8091,7 @@ function UIController.init(remotes: Folder, combatController: any)
 			Size = UDim2.fromOffset(58, 58),
 			Radius = 29,
 			Text = "DASH",
+			TextSize = 12,
 		})
 		dashBtn.Activated:Connect(function()
 			combatRef.dash()
@@ -6946,6 +8103,7 @@ function UIController.init(remotes: Folder, combatController: any)
 			Size = UDim2.fromOffset(58, 58),
 			Radius = 29,
 			Text = "POT\n(x3)",
+			TextSize = 11,
 			Color = Color3.fromRGB(128, 36, 44),
 		})
 		potBtn.Activated:Connect(function()
@@ -6954,86 +8112,115 @@ function UIController.init(remotes: Folder, combatController: any)
 		potionBtnRef = potBtn
 
 		-- Compact top-left HP/MP fallback on mobile
-		local mHud = UIFactory.panel(screenGui, { Name = "MobileHUD", Position = UDim2.new(0, 12, 0, 56), Size = UDim2.fromOffset(220, 96) })
-		classBadgeLbl = UIFactory.label(mHud, { Position = UDim2.new(0, 8, 0, 4), Size = UDim2.new(1, -16, 0, 18), Text = "Lv.1 Hero", Color = P.BrightGold })
-		local _, hf, ht = UIFactory.bar(mHud, "Hp", UDim2.new(0, 8, 0, 26), UDim2.new(1, -16, 0, 18), Color3.fromRGB(225, 42, 56))
+		local mHud = UIFactory.panel(screenGui, { Name = "MobileHUD", Position = UDim2.new(0, 12, 0, 52), Size = UDim2.fromOffset(224, 98) })
+		classBadgeLbl = UIFactory.label(mHud, {
+			Position = UDim2.new(0, 8, 0, 5),
+			Size = UDim2.new(1, -16, 0, 18),
+			Text = "[Lv.1] Hero",
+			Color = P.BrightGold,
+			TextSize = 12,
+		})
+		local _, hf, ht = UIFactory.bar(mHud, "Hp", UDim2.new(0, 8, 0, 27), UDim2.new(1, -16, 0, 18), Color3.fromRGB(235, 48, 62), Color3.fromRGB(105, 12, 22), 11)
 		hpFill, hpTxt = hf, ht
-		local _, mf, mt = UIFactory.bar(mHud, "Mp", UDim2.new(0, 8, 0, 48), UDim2.new(1, -16, 0, 16), Color3.fromRGB(68, 168, 255))
+		local _, mf, mt = UIFactory.bar(mHud, "Mp", UDim2.new(0, 8, 0, 49), UDim2.new(1, -16, 0, 16), Color3.fromRGB(70, 175, 255), Color3.fromRGB(20, 52, 140), 10)
 		mpFill, mpTxt = mf, mt
-		local _, ef, et = UIFactory.bar(mHud, "Exp", UDim2.new(0, 8, 0, 68), UDim2.new(1, -16, 0, 14), P.ExpGold)
+		local _, ef, et = UIFactory.bar(mHud, "Exp", UDim2.new(0, 8, 0, 70), UDim2.new(1, -16, 0, 14), Color3.fromRGB(255, 224, 96), Color3.fromRGB(184, 126, 26), 9)
 		expFill, expTxt = ef, et
 	else
 		local dock = Instance.new("Frame")
 		dock.Name = "ActionDock"
 		dock.AnchorPoint = Vector2.new(0.5, 1)
-		dock.Position = UDim2.new(0.5, 0, 1, -12)
-		dock.Size = UDim2.fromOffset(660, 108)
+		dock.Position = UDim2.new(0.5, 0, 1, -10)
+		dock.Size = UDim2.fromOffset(680, 112)
 		dock.BackgroundTransparency = 1
 		dock.Parent = screenGui
 
-		-- Left Crimson Health Globe (102x102px)
+		-- Left Crimson Health Globe (104x104px)
 		local _, hf, ht = UIFactory.globe(
 			dock,
 			"HealthGlobe",
 			UDim2.new(0, 0, 0.5, 0),
 			Vector2.new(0, 0.5),
-			Color3.fromRGB(225, 42, 56),
-			Color3.fromRGB(108, 12, 24),
-			Color3.fromRGB(212, 166, 74)
+			Color3.fromRGB(235, 48, 62),
+			Color3.fromRGB(105, 12, 22),
+			ANTIQUE_GOLD,
+			"HP"
 		)
 		hpFill, hpTxt = hf, ht
 
-		-- Right Sapphire Mana Globe (102x102px)
+		-- Right Sapphire Mana Globe (104x104px)
 		local _, mf, mt = UIFactory.globe(
 			dock,
 			"ManaGlobe",
 			UDim2.new(1, 0, 0.5, 0),
 			Vector2.new(1, 0.5),
-			Color3.fromRGB(68, 168, 255),
-			Color3.fromRGB(20, 52, 138),
-			Color3.fromRGB(212, 166, 74)
+			Color3.fromRGB(70, 175, 255),
+			Color3.fromRGB(20, 52, 140),
+			ANTIQUE_GOLD,
+			"MP"
 		)
 		mpFill, mpTxt = mf, mt
 
-		-- Center Skill & Flask Tray
+		-- Center Beveled Skill & Flask Tray (444x110px)
 		local tray = UIFactory.panel(dock, {
 			Name = "CenterTray",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(442, 106),
+			Size = UDim2.fromOffset(444, 110),
 			Radius = 10,
 		})
 
-		-- Top info ribbon (Class left, Gold/Shards/CP pills right)
+		-- Top Status Ribbon (24px tall)
 		classBadgeLbl = UIFactory.label(tray, {
-			Position = UDim2.new(0, 10, 0, 4),
-			Size = UDim2.new(0.46, 0, 0, 18),
-			Text = "Lv.1 Aegis Knight",
+			Position = UDim2.new(0, 10, 0, 2),
+			Size = UDim2.new(0.46, 0, 0, 22),
+			Text = "[Lv.1] Aegis Knight",
 			Color = P.BrightGold,
-		})
-		goldPillLbl = UIFactory.label(tray, {
-			Position = UDim2.new(0.48, 0, 0, 4),
-			Size = UDim2.new(0.18, 0, 0, 18),
-			XAlign = Enum.TextXAlignment.Right,
-			Text = "● 0 G",
-			Color = Color3.fromRGB(255, 212, 86),
-		})
-		shardPillLbl = UIFactory.label(tray, {
-			Position = UDim2.new(0.67, 0, 0, 4),
-			Size = UDim2.new(0.13, 0, 0, 18),
-			XAlign = Enum.TextXAlignment.Right,
-			Text = "◆ 0",
-			Color = Color3.fromRGB(127, 227, 240),
-		})
-		cpPillLbl = UIFactory.label(tray, {
-			Position = UDim2.new(0.81, 0, 0, 4),
-			Size = UDim2.new(0.17, 0, 0, 18),
-			XAlign = Enum.TextXAlignment.Right,
-			Text = "⚡ CP 0",
-			Color = Color3.fromRGB(255, 168, 72),
+			TextSize = 13,
+			TextScaled = false,
+			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
 
-		-- 6 Square Beveled Action Slots
+		local pills = Instance.new("Frame")
+		pills.Name = "CurrencyPills"
+		pills.AnchorPoint = Vector2.new(1, 0)
+		pills.Position = UDim2.new(1, -10, 0, 2)
+		pills.Size = UDim2.new(0.52, 0, 0, 22)
+		pills.BackgroundTransparency = 1
+		pills.Parent = tray
+
+		local pLayout = Instance.new("UIListLayout", pills)
+		pLayout.FillDirection = Enum.FillDirection.Horizontal
+		pLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		pLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+		pLayout.Padding = UDim.new(0, 10)
+
+		goldPillLbl = UIFactory.label(pills, {
+			Size = UDim2.fromOffset(74, 20),
+			XAlign = Enum.TextXAlignment.Right,
+			Text = "🪙 0",
+			Color = Color3.fromRGB(255, 212, 84),
+			TextSize = 11,
+			TextScaled = false,
+		})
+		shardPillLbl = UIFactory.label(pills, {
+			Size = UDim2.fromOffset(58, 20),
+			XAlign = Enum.TextXAlignment.Right,
+			Text = "💎 0",
+			Color = Color3.fromRGB(130, 215, 255),
+			TextSize = 11,
+			TextScaled = false,
+		})
+		cpPillLbl = UIFactory.label(pills, {
+			Size = UDim2.fromOffset(72, 20),
+			XAlign = Enum.TextXAlignment.Right,
+			Text = "⚡ 0",
+			Color = Color3.fromRGB(255, 164, 72),
+			TextSize = 12,
+			TextScaled = false,
+		})
+
+		-- 6 Square Beveled Action Slots (62x62px each)
 		local slotRow = Instance.new("Frame")
 		slotRow.Name = "SlotsRow"
 		slotRow.Position = UDim2.new(0, 10, 0, 26)
@@ -7048,40 +8235,54 @@ function UIController.init(remotes: Folder, combatController: any)
 		sLayout.Padding = UDim.new(0, 8)
 
 		for i = 1, 4 do
-			local sb = makeActionSlot(slotRow, tostring(i), "Skill " .. i, false)
+			local sb = makeActionSlot(
+				slotRow,
+				tostring(i),
+				if i == 4 then "🔒" else "⚔️",
+				if i == 4 then "Lv.15" else "Skill " .. i,
+				if i == 4 then "ult" else "skill"
+			)
 			sb.Activated:Connect(function()
 				combatRef.castSkillSlot(i)
 			end)
 			skillButtons[i] = sb
 		end
 
-		local dashBtn = makeActionSlot(slotRow, "Q", "Dash", false)
+		local dashBtn = makeActionSlot(slotRow, "Q", "💨", "Dash", "dash")
 		dashBtn.Activated:Connect(function()
 			combatRef.dash()
 		end)
 
-		local potBtn = makeActionSlot(slotRow, "R", "Ruby\nFlask\n(x3)", true)
+		local potBtn = makeActionSlot(slotRow, "R", "🧪", "Ruby Flask", "flask")
 		potBtn.Activated:Connect(function()
 			combatRef.usePotion()
 		end)
 		potionBtnRef = potBtn
 
-		-- Full-width 8px Golden EXP Bar along bottom edge of tray
-		local _, ef, et = UIFactory.bar(tray, "ExpBar", UDim2.new(0, 10, 1, -12), UDim2.new(1, -20, 0, 8), Color3.fromRGB(255, 224, 96), Color3.fromRGB(184, 126, 26))
+		-- Bottom Slim Golden EXP Bar (8px tall across full tray width)
+		local _, ef, et = UIFactory.bar(
+			tray,
+			"ExpBar",
+			UDim2.new(0, 10, 1, -13),
+			UDim2.new(1, -20, 0, 8),
+			Color3.fromRGB(255, 224, 96),
+			Color3.fromRGB(184, 126, 26),
+			9
+		)
 		expFill, expTxt = ef, et
 	end
 
-	-- Live Humanoid HP & replicated MP attribute globe updater
+	-- Live Humanoid HP & replicated MP attribute globe updater with smooth tweening
 	task.spawn(function()
 		while screenGui.Parent do
 			local char = localPlayer.Character
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			if hum then
 				local r = math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1)
-				if UserInputService.TouchEnabled then
-					hpFill.Size = UDim2.fromScale(r, 1)
-				else
-					hpFill.Size = UDim2.fromScale(1, r)
+				if math.abs(r - lastHpRatio) > 0.002 then
+					lastHpRatio = r
+					local target = if UserInputService.TouchEnabled then UDim2.fromScale(r, 1) else UDim2.fromScale(1, r)
+					TweenService:Create(hpFill, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = target }):Play()
 				end
 				hpTxt.Text = string.format("%d / %d", math.round(hum.Health), math.round(hum.MaxHealth))
 			end
@@ -7089,10 +8290,10 @@ function UIController.init(remotes: Folder, combatController: any)
 			local maxMp = localPlayer:GetAttribute("MaxMP")
 			if type(curMp) == "number" and type(maxMp) == "number" and maxMp > 0 then
 				local mr = math.clamp(curMp / maxMp, 0, 1)
-				if UserInputService.TouchEnabled then
-					mpFill.Size = UDim2.fromScale(mr, 1)
-				else
-					mpFill.Size = UDim2.fromScale(1, mr)
+				if math.abs(mr - lastMpRatio) > 0.002 then
+					lastMpRatio = mr
+					local target = if UserInputService.TouchEnabled then UDim2.fromScale(mr, 1) else UDim2.fromScale(1, mr)
+					TweenService:Create(mpFill, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = target }):Play()
 				end
 				mpTxt.Text = string.format("%d / %d", math.round(curMp), math.round(maxMp))
 			end
@@ -7104,8 +8305,8 @@ function UIController.init(remotes: Folder, combatController: any)
 	announceFrame = UIFactory.panel(screenGui, {
 		Name = "Announcement",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 126),
-		Size = UDim2.fromOffset(540, 42),
+		Position = UDim2.new(0.5, 0, 0, 122),
+		Size = UDim2.fromOffset(520, 40),
 		Visible = false,
 		BorderThickness = 2,
 	})
@@ -7114,24 +8315,28 @@ function UIController.init(remotes: Folder, combatController: any)
 		Position = UDim2.fromScale(0.02, 0),
 		XAlign = Enum.TextXAlignment.Center,
 		Color = P.BrightGold,
+		TextSize = 15,
+		TextScaled = false,
 		Stroke = true,
 	})
 
 	notifyFrame = UIFactory.panel(screenGui, {
 		Name = "NotifyToast",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -130),
-		Size = UDim2.fromOffset(340, 52),
+		Position = UDim2.new(0.5, 0, 1, -132),
+		Size = UDim2.fromOffset(340, 50),
 		Visible = false,
 	})
 	notifyLbl = UIFactory.label(notifyFrame, {
 		Size = UDim2.fromScale(0.94, 0.9),
 		Position = UDim2.fromScale(0.03, 0.05),
 		XAlign = Enum.TextXAlignment.Center,
+		TextSize = 13,
+		TextScaled = false,
 		Wrapped = true,
 	})
 
-	-- 5. Upgraded 620x470 Modal Window with Dark Backdrop & 1-Click Category Tab Bar
+	-- 5. Tabbed RPG Modal Window (640x460px) with smooth pop-in animation
 	modalBackdrop = Instance.new("Frame")
 	modalBackdrop.Name = "ModalBackdrop"
 	modalBackdrop.Size = UDim2.fromScale(1, 1)
@@ -7146,23 +8351,30 @@ function UIController.init(remotes: Folder, combatController: any)
 		Name = "ModalWindow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(620, 470),
+		Size = UDim2.fromOffset(640, 460),
 		Visible = false,
 		BorderThickness = 2,
 	})
 	modalOverlay.Active = true
 
+	modalScale = Instance.new("UIScale")
+	modalScale.Scale = 1
+	modalScale.Parent = modalOverlay
+
 	modalTitleLbl = UIFactory.label(modalOverlay, {
 		Position = UDim2.new(0, 18, 0, 10),
-		Size = UDim2.new(1, -80, 0, 30),
+		Size = UDim2.new(1, -80, 0, 28),
 		Color = P.BrightGold,
+		TextSize = 16,
+		TextScaled = false,
 		Stroke = true,
 	})
 	local closeBtn = UIFactory.button(modalOverlay, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -12, 0, 10),
-		Size = UDim2.fromOffset(34, 30),
-		Text = "X",
+		Size = UDim2.fromOffset(32, 28),
+		Text = "✕",
+		TextSize = 14,
 		Color = Color3.fromRGB(112, 36, 36),
 	})
 	closeBtn.Activated:Connect(UIController.closeModal)
@@ -7170,26 +8382,28 @@ function UIController.init(remotes: Folder, combatController: any)
 	-- 1-Click Category Tab Bar
 	local tabBar = Instance.new("Frame")
 	tabBar.Name = "ModalTabBar"
-	tabBar.Position = UDim2.new(0, 14, 0, 46)
+	tabBar.Position = UDim2.new(0, 14, 0, 44)
 	tabBar.Size = UDim2.new(1, -28, 0, 32)
 	tabBar.BackgroundTransparency = 1
 	tabBar.Parent = modalOverlay
 	local tLayout = Instance.new("UIListLayout", tabBar)
 	tLayout.FillDirection = Enum.FillDirection.Horizontal
+	tLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	tLayout.Padding = UDim.new(0, 6)
 
 	for _, td in ipairs({
+		{ id = "class", lbl = "Class" },
 		{ id = "stats", lbl = "Stats" },
 		{ id = "bag", lbl = "Bag" },
 		{ id = "forge", lbl = "Forge" },
 		{ id = "quest", lbl = "Quests" },
 		{ id = "pets", lbl = "Pets" },
-		{ id = "class", lbl = "Class" },
 		{ id = "warp", lbl = "Warp" },
 	}) do
 		local tb = UIFactory.button(tabBar, {
-			Size = UDim2.new(0, 78, 1, 0),
+			Size = UDim2.new(0, 82, 1, 0),
 			Text = td.lbl,
+			TextSize = 12,
 			Radius = 6,
 		})
 		tb.Activated:Connect(function()
@@ -7199,11 +8413,12 @@ function UIController.init(remotes: Folder, combatController: any)
 	end
 
 	modalScroll = Instance.new("ScrollingFrame")
-	modalScroll.Position = UDim2.new(0, 14, 0, 86)
-	modalScroll.Size = UDim2.new(1, -28, 1, -98)
+	modalScroll.Position = UDim2.new(0, 14, 0, 84)
+	modalScroll.Size = UDim2.new(1, -28, 1, -96)
 	modalScroll.BackgroundTransparency = 1
 	modalScroll.BorderSizePixel = 0
 	modalScroll.ScrollBarThickness = 6
+	modalScroll.ScrollBarImageColor3 = ANTIQUE_GOLD
 	modalScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	modalScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 	modalScroll.Parent = modalOverlay
@@ -7216,7 +8431,8 @@ end
 return UIController
 ]==]
 
-CLIENT_SCRIPT_SOURCES['MainClient'] = [==[
+local CLIENT_SCRIPT_SOURCES = {}
+CLIENT_SCRIPT_SOURCES.MainClient = [==[
 --!strict
 -- MainClient.client.luau
 -- Client bootstrap: initializes VFXController, UIController, CombatController,
@@ -7310,4 +8526,4 @@ for _, name in ipairs({ 'MainClient' }) do
 	ensureScript(clientFolder, 'LocalScript', name, CLIENT_SCRIPT_SOURCES[name])
 end
 
-print('[Sunhaven Installer] Successfully installed all 16 scripts (PoE Diorama + Dual-Globe ARPG UI)!')
+print('[Sunhaven Installer] Successfully installed all 16 scripts (PoE Diorama + Dual-Globe ARPG UI + Overhauled VFX)!')
