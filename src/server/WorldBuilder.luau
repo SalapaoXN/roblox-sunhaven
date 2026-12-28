@@ -595,14 +595,6 @@ function WorldBuilder.buildAll()
 		end
 	end
 
-	local old = workspace:FindFirstChild("World")
-	if old then
-		old:Destroy()
-	end
-	local worldFolder = Instance.new("Folder")
-	worldFolder.Name = "World"
-	worldFolder.Parent = workspace
-
 	-- PoE-2 / Torchlight Future Lighting & Tilt-Shift Post-Processing
 	pcall(function()
 		Lighting.Technology = Enum.Technology.Future
@@ -649,6 +641,57 @@ function WorldBuilder.buildAll()
 	dof.FocusDistance = 52
 	dof.InFocusRadius = 28
 	dof.NearIntensity = 0.15
+
+	-- Preserve persistent Studio diorama if present (bind interactive props & spawn dynamic NPCs)
+	local existingWorld = workspace:FindFirstChild("World")
+	if existingWorld and existingWorld:GetAttribute("PersistentStudioMap") == true then
+		local lbBoard = existingWorld:FindFirstChild("LeaderboardGui", true)
+		if lbBoard and lbBoard:IsA("SurfaceGui") then
+			WorldBuilder.LeaderboardSurface = lbBoard
+		end
+		for _, desc in ipairs(existingWorld:GetDescendants()) do
+			if desc:IsA("BasePart") then
+				desc.Locked = true
+				local tz = desc:GetAttribute("TargetZone")
+				if type(tz) == "string" then
+					table.insert(WorldBuilder.Portals, { part = desc, targetZone = tz, label = desc.Name })
+				end
+				if desc:GetAttribute("Breakable") == true then
+					local z = desc:GetAttribute("Zone") or "meadow"
+					WorldBuilder.Breakables[desc] = {
+						zone = tostring(z),
+						kind = if string.find(desc.Name, "pot") then "pot" else "crate",
+						hp = 1,
+						maxHp = 1,
+						respawnAt = 0,
+						basePos = desc.Position,
+					}
+				end
+				if string.sub(desc.Name, 1, 14) == "ShrineCrystal_" then
+					local z = string.sub(desc.Name, 15)
+					WorldBuilder.Shrines[desc] = { zone = z, name = GameConfig.ZONES[z] and GameConfig.ZONES[z].name or "Spring Shrine" }
+				end
+			end
+		end
+		-- Spawn dynamic NPCs onto Sunhaven Plaza if not already present
+		local townFolder = existingWorld:FindFirstChild("Town_SunhavenPlaza") or existingWorld
+		local c = WorldBuilder.ZONE_CENTERS.town
+		if not townFolder:FindFirstChild("NPC_valeria") then
+			WorldBuilder.NPCs.valeria = ModelFactory.createNPC({ id = "valeria", name = "Captain Valeria", role = "Guild & Quests", actionText = "Quests / Class", cframe = CFrame.new(c + Vector3.new(0, 3, -18)), bodyColor = Color3.fromRGB(185, 58, 46), accentColor = GameConfig.PALETTE.SunGold, hatColor = GameConfig.PALETTE.SunGold, parent = townFolder })
+			WorldBuilder.NPCs.gorin = ModelFactory.createNPC({ id = "gorin", name = "Blacksmith Gorin", role = "Forge & Enchant", actionText = "Open Forge", cframe = CFrame.new(c + Vector3.new(-32, 0, -6)) * CFrame.Angles(0, math.rad(-90), 0), bodyColor = Color3.fromRGB(66, 52, 46), accentColor = Color3.fromRGB(255, 138, 61), parent = townFolder })
+			WorldBuilder.NPCs.mira = ModelFactory.createNPC({ id = "mira", name = "Merchant Mira", role = "Shop & Sell", actionText = "Open Shop", cframe = CFrame.new(c + Vector3.new(-30, 0, 18)) * CFrame.Angles(0, math.rad(-180), 0), bodyColor = Color3.fromRGB(64, 148, 92), accentColor = GameConfig.PALETTE.BrightGold, parent = townFolder })
+			WorldBuilder.NPCs.elara = ModelFactory.createNPC({ id = "elara", name = "Mage Elara", role = "Pets & Portals", actionText = "Warp / Pets", cframe = CFrame.new(c + Vector3.new(24, 0, -14)) * CFrame.Angles(0, math.rad(40), 0), bodyColor = Color3.fromRGB(64, 88, 178), accentColor = Color3.fromRGB(127, 227, 240), hatColor = Color3.fromRGB(185, 103, 255), parent = townFolder })
+		end
+		return existingWorld
+	end
+
+	local old = workspace:FindFirstChild("World")
+	if old then
+		old:Destroy()
+	end
+	local worldFolder = Instance.new("Folder")
+	worldFolder.Name = "World"
+	worldFolder.Parent = workspace
 
 	buildTownHub(worldFolder)
 	buildCombatZone(worldFolder, "meadow", Color3.fromRGB(76, 138, 68), Enum.Material.Grass, Color3.fromRGB(76, 209, 124), "tree")
